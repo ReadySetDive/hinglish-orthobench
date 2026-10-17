@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.claude/
+# data is never committed; scripts regenerate data/clean from data/raw (see data/README.md)
+data/raw/*
+data/clean/*
+!data/raw/.gitkeep
+!data/clean/.gitkeep
+results/*/checkpoints/
+*.safetensors
+*.pt
+*.bin
