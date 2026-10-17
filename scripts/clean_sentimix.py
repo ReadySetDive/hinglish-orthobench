@@ -2,6 +2,10 @@
 
   python scripts/clean_sentimix.py
 
+Raw files (data/raw/): train_14k_split_conll.txt, dev_3k_split_conll.txt,
+Hindi_test_unalbelled_conll_updated.txt, test_labels_hinglish.txt. Research use only: Matt shares them
+in Discord; never re-upload. CoNLL style: token and tag (Hin/Eng/O) per line, meta lines carry id and label.
+
 Contract (owner: Shail):
 - Read only from data/raw. Write only to data/clean/sentimix/. Never edit outputs by hand.
 - Parse the CoNLL files into one JSONL per split with rows {id, label, toks, tags}; join test with
