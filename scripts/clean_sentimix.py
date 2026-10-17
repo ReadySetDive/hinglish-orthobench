@@ -8,9 +8,12 @@ in Discord; never re-upload. CoNLL style: token and tag (Hin/Eng/O) per line, me
 
 Contract (owner: Shail):
 - Read only from data/raw. Write only to data/clean/sentimix/. Never edit outputs by hand.
-- Parse the CoNLL files into one JSONL per split with rows {id, label, toks, tags}; join test with
-  its labels file. Keep every tweet: no dedup, no relabeling here (the modelling side decides that).
-  Document any token or tag repairs you make, here and in provenance.json.
+- Parse the CoNLL files into train.jsonl, dev.jsonl, test.jsonl, one JSON object per line matching
+  data.loaders.Example exactly: {"id": str, "label": "negative"|"neutral"|"positive",
+  "toks": [str], "tags": ["Hin"|"Eng"|"O"]}, toks and tags the same length. Join test with its
+  labels file. Validate every row by constructing Example(**row) before writing it.
+- Keep every tweet: no dedup, no relabeling here (the modelling side decides that). Document any
+  token or tag repairs you make, here and in provenance.json.
 - provenance.json: {inputs: {file: sha256}, rows_in, rows_out, dropped: {reason: count},
   rules: [...], git_commit}.
 - Deterministic: same input, same output, byte for byte.

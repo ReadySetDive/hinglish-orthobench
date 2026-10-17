@@ -16,17 +16,21 @@ Contract, same for all variant functions:
 """
 
 import random
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+from data.loaders import load_hinglishnorm  # noqa: E402  list[Pair]; see its docstring
 
 
 def normalization_natural_lang(word: str) -> str:
     """Move one Hindi word toward its standard spelling using hinglishNorm.
 
-    hinglishNorm pairs raw chat text with annotator-normalized text. Build a word -> standard
-    form map from aligned pairs, decide how to handle conflicts (one raw word normalized two ways)
-    and chains (a -> b, b -> c), and load it once at module level.
+    Data: load_hinglishnorm() gives sentence pairs with raw_toks aligned to norm_toks; zip(raw_toks,
+    norm_toks) where the two differ gives the (raw, normalized) words the annotators changed. Build a raw word ->
+    standard form map from those, decide how to handle conflicts (one raw word normalized two
+    ways) and chains (a -> b, b -> c), and build it once at module level.
     Must be idempotent: f(f(w)) == f(w). No randomness needed. Unknown words come back unchanged.
 
     Args:

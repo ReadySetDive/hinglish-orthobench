@@ -10,29 +10,24 @@ Contract:
   - two classes, WordTfidf and CharTfidf, with the same three methods (documented below).
   - scikit-learn only (TfidfVectorizer + LogisticRegression). Deterministic: fixed random_state.
     Both fit in minutes on CPU.
-  - data: data/clean/sentimix/{train,dev}.jsonl with rows {id, label, toks, tags} once Shail's
-    script exists; until then parse the raw CoNLL files in data/raw yourself (token and tag per
-    line, "meta" lines carry id and label). Text for a tweet is " ".join(toks).
-  - labels are the strings "positive", "neutral", "negative".
+  - data: data.loaders.load_sentimix("train") and ("dev") give list[Example] (dicts); a model sees
+    " ".join(ex["toks"]) and ex["label"]. Labels are "negative", "neutral", "positive" and predict_proba
+    columns are in that order (data.loaders.LABELS).
   - the harness calls fit once, then predict / predict_proba on the clean test set and on every
     respelled test set, so predict must accept text it has never seen without error.
 """
 
-import json
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-CLEAN = REPO / "data" / "clean" / "sentimix"
-LABELS = ("negative", "neutral", "positive")
+sys.path.insert(0, str(REPO))
+from data.loaders import LABELS, Example, load_sentimix  # noqa: E402
 
 
-def load_split(name: str) -> tuple[list[str], list[str]]:
-    """Return (texts, labels) for a split, from data/clean/sentimix/<name>.jsonl.
-
-    Each line is a JSON object {id, label, toks, tags}; text = " ".join(toks). If the cleaned file
-    is missing, parse data/raw/<split>_conll file instead (see module docstring) so this still runs.
-    """
-    raise NotImplementedError
+def texts_and_labels(examples: list[Example]) -> tuple[list[str], list[str]]:
+    """Example: texts_and_labels(load_sentimix("dev"))."""
+    return [" ".join(ex["toks"]) for ex in examples], [ex["label"] for ex in examples]
 
 
 class WordTfidf:
