@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 from typing import cast
 
-from .schema import Label, Row, Tweet
+from data.schema import Label, Row, Tweet
 
 RAW = Path(__file__).resolve().parent / "raw"
 _SM = {"train": "train_14k_split_conll.txt", "dev": "dev_3k_split_conll.txt", "test": "Hindi_test_unalbelled_conll_updated.txt"}
@@ -64,3 +64,7 @@ def _unmojibake(tok: str) -> str:
         return bytes(ord(c) if ord(c) < 256 and c.encode("cp1252", "ignore") == b"" else c.encode("cp1252")[0] for c in tok).decode("utf-8")
     except (UnicodeEncodeError, UnicodeDecodeError, IndexError):
         return tok
+
+if __name__ == '__main__':
+    for row in load_hinglishnorm_raw():
+        print(row)
