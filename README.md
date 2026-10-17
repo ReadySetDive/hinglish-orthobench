@@ -7,8 +7,8 @@ Robustness of Hinglish sentiment classification to real spelling variation. USC 
 Install [uv](https://docs.astral.sh/uv/), then from this folder:
 
 ```sh
-uv sync                              # makes .venv
-uv run python -m variants.severity   # run any file like this: module path, from this folder (stubs raise NotImplementedError until written)
+uv sync                                  # makes .venv and installs the repo into it
+uv run python variants/severity.py       # run any file like this (stubs raise NotImplementedError until written)
 ```
 
 ## Your file

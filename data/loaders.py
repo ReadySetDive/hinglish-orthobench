@@ -10,8 +10,8 @@ and Row (types in data/schema.py). Take those and return them cleaned, same type
 
 from typing import Literal
 
-from ._raw import load_hinglishnorm_raw, load_sentimix_raw
-from .schema import Row, Tweet
+from data._raw import load_hinglishnorm_raw, load_sentimix_raw
+from data.schema import Row, Tweet
 
 
 def load_sentimix(split: Literal["train", "dev", "test"]) -> list[Tweet]:

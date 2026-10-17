@@ -13,3 +13,10 @@ transformers = [
     "torch>=2.2",
     "transformers>=4.40",
 ]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["data", "models", "variants"]

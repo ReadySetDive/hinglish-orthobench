@@ -37,8 +37,8 @@ docstring what rules or data you use, what you leave alone, and one example.
 
 ## Checking your work
 
-From the repo root, `uv run python -m variants.normalization_rule_based` (your file's name) seeds `random` and
-prints a few words through your function. Until the harness exists, that plus the two properties above
+`uv run python variants/normalization_rule_based.py` (your file) seeds `random` and prints a few words through
+your function. Until the harness exists, that plus the two properties above
 (idempotent, or one step per call) is the test.
 
 ## References
