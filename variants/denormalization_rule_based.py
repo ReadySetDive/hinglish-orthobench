@@ -1,4 +1,17 @@
-"""denormalization_rule_based: see README.md (repo root) for the contract shared by all four functions."""
+"""denormalization_rule_based
+
+Contract, same for all variant functions:
+  - word: one lowercase Latin-alphabet token the harness already decided is a Hindi word.
+  - return the new lowercase spelling, or word unchanged if nothing applies. Never None, never raise.
+  - every random choice goes through rng (random.Random), never the global random module.
+  - normalizers are idempotent: f(f(w)) == f(w). Denormalizers move one step per call, so f(f(w)) is
+    two steps rarer.
+  - no printing, no file writes. Load resources once, lazily, at module level; the call runs ~26k
+    times per test set. Data lives in data/raw (as downloaded) or data/clean (from scripts/);
+    resolve paths from REPO, not the working directory.
+  - keep helpers in this file; the harness imports only the public function.
+  - docstring: what rules or data you use, what you leave alone, one example, what you read.
+"""
 
 import random
 from pathlib import Path

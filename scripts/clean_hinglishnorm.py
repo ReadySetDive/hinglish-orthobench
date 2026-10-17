@@ -2,6 +2,10 @@
 
   python scripts/clean_hinglishnorm.py
 
+Raw files (data/raw/): hinglishNorm.json, hinglishNorm_trainSet.json, hinglishNorm_testSet.json from
+https://github.com/piyushmakhija5/hinglishNorm (dataset/), CC BY-NC-SA 4.0. Rows: {id, inputText, tags,
+normalizedText}; tags is a stringified list, one per input token, off by one in ~15% of rows.
+
 Contract (owner: Shail):
 - Read only from data/raw. Write only to data/clean/hinglishnorm/. Never edit outputs by hand.
 - Decide and document, here and in provenance.json: how misaligned `tags` rows are handled, how
