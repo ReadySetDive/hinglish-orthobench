@@ -1,21 +1,25 @@
 """The published datasets, read straight with the minimum corrections. @matt.
 Downloads into data/raw/ on first use (SentiMix from the Hugging Face re-upload of the original CoNLL files,
-hinglishNorm from its GitHub repo, CC BY-NC-SA 4.0; about 11 MB total). The fallback data/__init__.py uses
+hinglishNorm from its GitHub repo, about 11 MB; HingCorpus from the team's Hub mirror, 2.5 GB, only pulled when
+something asks for it). The fallback data/__init__.py uses
 until data.loaders is implemented; also importable from data.loaders as a starting point."""
 
 import ast
 import json
+import tarfile
 import urllib.request
 from pathlib import Path
-from typing import cast
+from typing import Iterator, Literal, cast
 
 from data.schema import Label, Row, Tweet
 
 RAW = Path(__file__).resolve().parent / "raw"
 _SM = {"train": "train_14k_split_conll.txt", "dev": "dev_3k_split_conll.txt", "test": "Hindi_test_unalbelled_conll_updated.txt"}
 _HN = {"all": "hinglishNorm.json", "train": "hinglishNorm_trainSet.json", "test": "hinglishNorm_testSet.json"}
+_HC = {"train": "R11_final_data/concatenated_train_final_shuffled.txt", "validation": "R11_final_data/concatenated_validation.txt"}
 _URL = {"sentimix": "https://huggingface.co/datasets/RTT1/SentiMix/resolve/main/",
-        "hinglishnorm": "https://raw.githubusercontent.com/piyushmakhija5/hinglishNorm/master/dataset/"}
+        "hinglishnorm": "https://raw.githubusercontent.com/piyushmakhija5/hinglishNorm/master/dataset/",
+        "hingcorpus": "https://huggingface.co/datasets/hinglish-orthobench/HingCorpus/resolve/main/"}
 
 
 def _file(dataset: str, name: str) -> Path:
@@ -23,8 +27,9 @@ def _file(dataset: str, name: str) -> Path:
     path = RAW / dataset / name
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(_URL[dataset] + name, timeout=60) as r:
-            path.write_bytes(r.read())
+        with urllib.request.urlopen(_URL[dataset] + name, timeout=60) as r, path.open("wb") as f:
+            for chunk in iter(lambda: r.read(1 << 20), b""):
+                f.write(chunk)
     return path
 
 
@@ -56,6 +61,25 @@ def load_hinglishnorm_raw(split: str = "all") -> list[Row]:
     return rows
 
 
+def hingcorpus_path() -> Path:
+    """The L3Cube-HingCorpus (roman) tarball, 2.5 GB, CC BY-NC-SA 4.0. Never extracted: read it with load_hingcorpus."""
+    return _file("hingcorpus", "L3Cube-HingCorpus_roman.tar.gz")
+
+
+def load_hingcorpus(split: Literal["train", "validation"] = "train") -> Iterator[str]:
+    """One Hinglish tweet per line, streamed straight out of the tarball: 52.9M lines of train, about 5.5M of validation.
+    Tweets are roman script with @mentions already removed; some lines are symbols only."""
+    with tarfile.open(hingcorpus_path(), "r:*") as tar:
+        for m in tar:
+            if m.isfile() and m.name.endswith(_HC[split]):
+                raw = tar.extractfile(m)
+                assert raw
+                for line in raw:
+                    yield line.decode("utf-8", errors="replace").rstrip("\n")
+                return
+    raise FileNotFoundError(f"{_HC[split]} not in {hingcorpus_path()}")
+
+
 def _unmojibake(tok: str) -> str:
     """Undo UTF-8 text that was decoded as cp1252 ("â€¦" -> "…"); unchanged if it does not round-trip."""
     if not any("\u0080" <= c <= "ÿ" for c in tok):
@@ -65,6 +89,9 @@ def _unmojibake(tok: str) -> str:
     except (UnicodeEncodeError, UnicodeDecodeError, IndexError):
         return tok
 
-if __name__ == '__main__':
-    for row in load_hinglishnorm_raw():
-        print(row)
+
+if __name__ == "__main__":
+    print(len(load_sentimix_raw("dev")), "dev tweets;", len(load_hinglishnorm_raw()), "hinglishNorm rows")
+    if hingcorpus_path().exists():
+        for i, line in zip(range(3), load_hingcorpus("validation")):
+            print(ascii(line))
