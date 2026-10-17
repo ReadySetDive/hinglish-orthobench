@@ -3,7 +3,7 @@ __pycache__/
 .venv/
 .vscode/
 .claude/
-# data is never committed; data/download.py fills data/raw
+# data is never committed; data/_raw.py downloads it on first use
 data/raw/*
 !data/raw/.gitkeep
 results/*/checkpoints/

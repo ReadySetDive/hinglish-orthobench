@@ -14,8 +14,8 @@ token to the SentiMix test set to build normalized and respelled copies, then sc
 
 **Signature.** `f(word: str) -> str`. Always returns a string. Never returns `None`, never raises.
 
-**Input.** One SentiMix token that the harness has tagged as Hindi (`Hin`) and lowercased. Leading and trailing
-punctuation is stripped before the call, but the token can still contain digits, apostrophes or internal
+**Input.** One SentiMix token tagged Hindi (`Hin`), which the harness will lowercase and strip of leading and
+trailing punctuation before the call, but the token can still contain digits, apostrophes or internal
 punctuation (`nhi2`, `kyu.n`). Return anything you don't handle unchanged.
 
 **Output.** The new spelling, lowercase, or the input unchanged if nothing applies.

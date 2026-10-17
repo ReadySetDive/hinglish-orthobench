@@ -10,19 +10,15 @@ Contract:
   - two classes, WordTfidf and CharTfidf, each with fit / predict / predict_proba as documented below. The same
     three methods will wrap the BERT models, so the harness can treat all four alike.
   - scikit-learn only (TfidfVectorizer + LogisticRegression). Fixed random_state so runs repeat.
-  - data: data.load_sentimix("train") and ("dev") give list[Tweet]; a model sees " ".join(t["toks"])
-    and t["label"]. Labels are "negative", "neutral", "positive" and predict_proba columns are in that order
+  - data: data.load_sentimix("train") and ("dev") give list[Tweet]; the harness hands the model
+    " ".join(t["toks"]) as the text and t["label"] as the label. Labels are "negative", "neutral", "positive" and predict_proba columns are in that order
     (data.LABELS).
   - the harness calls fit once, then predict / predict_proba on the clean test set and on every respelled test
     set, so predict must accept text it has never seen without error.
   - model selection (C, n-gram ranges, whatever you tune) happens on dev only. Never look at test.
 """
 
-from data import LABELS, Tweet, load_sentimix
-
-
-def texts_and_labels(tweets: list[Tweet]) -> tuple[list[str], list[str]]:
-    return [" ".join(t["toks"]) for t in tweets], [t["label"] for t in tweets]
+from data import LABELS, load_sentimix
 
 
 class WordTfidf:

@@ -8,8 +8,7 @@ Install [uv](https://docs.astral.sh/uv/), then from this folder:
 
 ```sh
 uv sync                              # makes .venv
-uv run python -m data.download       # both datasets into data/raw/
-uv run python -m variants.severity   # run any file like this: module path, from this folder
+uv run python -m variants.severity   # run any file like this: module path, from this folder (stubs raise NotImplementedError until written)
 ```
 
 ## Your file
@@ -22,8 +21,8 @@ uv run python -m variants.severity   # run any file like this: module path, from
 | @samruddhi | `variants/normalization_natural_lang.py` | hinglishNorm: word -> standard spelling |
 | @medini | `variants/denormalization_natural_lang.py` | hinglishNorm: word -> rarer spelling |
 | @charlie | `models/tfidf.py` | word and char TF-IDF + logistic regression |
-| @matt | `data/download.py`, `data/schema.py`, `data/_raw.py`, `variants/severity.py`, BERT models, harness | |
+| @matt | `data/schema.py`, `data/_raw.py`, `variants/severity.py`, BERT models, harness | |
 
 Your file's docstring says what it has to do. `variants/README.md` has the shared contract for the four variant functions.
 
-Everyone's code gets data through `from data import load_sentimix, load_hinglishnorm`. That works today, before `data/loaders.py` is written.
+Everyone's code gets data through `from data import load_sentimix, load_hinglishnorm`. The datasets download themselves on first use. That works today, before `data/loaders.py` is written.

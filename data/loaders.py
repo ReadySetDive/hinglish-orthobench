@@ -4,10 +4,8 @@
     train = load_sentimix("train")        # list[Tweet]
     rows = load_hinglishnorm()            # list[Row]
 
-Take the raw datasets in data/raw/ (from data/download.py) and return them cleaned, in their native shape
-(types in data/schema.py). What cleaning means is your call. load_sentimix_raw and load_hinglishnorm_raw
-below already read the files with the known corrections (SentiMix test mojibake and separate label CSV,
-hinglishNorm stringified tags); use them or not.
+load_sentimix_raw and load_hinglishnorm_raw (imported above) return the published datasets as lists of Tweet
+and Row (types in data/schema.py). Take those and return them cleaned, same types.
 """
 
 from typing import Literal
