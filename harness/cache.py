@@ -5,7 +5,7 @@ from functools import wraps
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RECORD = ".cache.json"
+RECORD = ".cache_key"
 
 
 def cached(out: str, depends_on: str | list[str] = []):
