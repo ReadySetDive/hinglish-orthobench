@@ -3,11 +3,9 @@ __pycache__/
 .venv/
 .vscode/
 .claude/
-# data is never committed; scripts regenerate data/clean from data/raw (see data/README.md)
+# data is never committed; data/download.py fills data/raw
 data/raw/*
-data/clean/*
 !data/raw/.gitkeep
-!data/clean/.gitkeep
 results/*/checkpoints/
 *.safetensors
 *.pt

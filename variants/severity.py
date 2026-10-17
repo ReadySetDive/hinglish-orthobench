@@ -1,4 +1,4 @@
-"""severity: how far apart two spellings of the same word are. Owner: Charlie.
+"""severity: how far apart two spellings of the same word are. @matt.
 
 Why: our rule-based and attested respellings must be compared at matched edit severity (proposal,
 "similar edit severity"), and every respelled test set gets a severity histogram. Both need one
