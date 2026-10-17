@@ -1,4 +1,4 @@
-# hinglish-variants
+# hinglish-orthobench
 
 CSCI 544 (USC, Fall 2026) team repo: robustness of Hinglish sentiment classification to real
 spelling variation. One rule for everything here: **a fresh clone plus the raw data must reproduce
