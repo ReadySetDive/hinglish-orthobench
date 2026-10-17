@@ -16,16 +16,20 @@ Contract, same for all variant functions:
 """
 
 import random
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+from data.loaders import load_hinglishnorm  # noqa: E402  list[Pair]; see its docstring
 
 
 def denormalization_natural_lang(word: str) -> str:
     """Move one Hindi word one step toward a rarer attested spelling using hinglishNorm.
 
-    Use the same raw <-> normalized pairs as normalization_natural_lang but in reverse: from a
-    word, pick (random.choice) another spelling people actually wrote for it. Decide what "one step
+    Data: load_hinglishnorm() gives sentence pairs with raw_toks aligned to norm_toks. Group raw
+    spellings by their normalized form (zip raw_toks with norm_toks where they differ, counted) and run the map in reverse:
+    from a word, pick (random.choice) another spelling people actually wrote for it. Decide what "one step
     rarer" means (e.g. next-less-frequent variant by corpus count) and document it. Chaining
     f(f(w)) should reach rarer forms than f(w). Words with no attested variant come back unchanged.
 

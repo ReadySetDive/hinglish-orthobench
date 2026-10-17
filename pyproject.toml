@@ -1,0 +1,15 @@
+[project]
+name = "hinglish-orthobench"
+version = "0.0.1"
+description = "Robustness of Hinglish sentiment classification to real spelling variation (USC CSCI 544, Fall 2026)"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "scikit-learn>=1.4",
+]
+
+[project.optional-dependencies]
+transformers = [
+    "torch>=2.2",
+    "transformers>=4.40",
+]
