@@ -7,6 +7,7 @@ __pycache__/
 data/raw/*
 !data/raw/.gitkeep
 results/*/checkpoints/
+models/weights/
 *.safetensors
 *.pt
 *.bin
