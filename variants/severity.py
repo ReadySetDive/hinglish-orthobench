@@ -19,7 +19,13 @@ def levenshtein(a: str, b: str) -> int:
     Compare lowercased strings. Examples: ("achha", "acha") -> 1, ("bahut", "bohot") -> 2,
     ("kitten", "sitting") -> 3, ("", "abc") -> 3, ("x", "x") -> 0.
     """
-    raise NotImplementedError
+    a, b = a.lower(), b.lower()
+    row = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        diagonal, row[0] = row[0], i
+        for j, cb in enumerate(b, 1):
+            diagonal, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, diagonal + (ca != cb))
+    return row[-1]
 
 
 def severity(original: str, respelled: str) -> float:
@@ -30,7 +36,7 @@ def severity(original: str, respelled: str) -> float:
     (ph/f, ee/i, w/v, a doubled letter); if you add that, keep the plain version reachable and
     describe the weights here, because the paper has to say exactly what "severity" means.
     """
-    raise NotImplementedError
+    return levenshtein(original, respelled) / max(len(original), 1)
 
 
 if __name__ == "__main__":
