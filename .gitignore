@@ -11,3 +11,5 @@ models/weights/
 *.safetensors
 *.pt
 *.bin
+results/
+slurm-*.out
