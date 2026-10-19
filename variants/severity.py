@@ -10,6 +10,7 @@ word. Same word on both sides, so plain edit distance is the measure; no length 
 """
 
 
+# TODO: nltk.edit_distance(a, b) is the same function; swap if nltk becomes a dependency anyway.
 def levenshtein(a: str, b: str) -> int:
     """Edit distance between two strings: minimum number of single-character insertions, deletions
     and substitutions (each cost 1) that turn a into b.
