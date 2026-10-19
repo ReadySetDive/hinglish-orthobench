@@ -28,6 +28,8 @@ class Classifier(Protocol):
     def predict_proba(self, texts: list[str]): ...
 
 
+# TODO: transformers.Trainer covers the warmup schedule, bf16 and best-epoch selection; would cut ~30 lines here.
+# Check it still reproduces HingRoBERTa raw-train dev macro-F1 0.679 (seed 544) before swapping.
 class Transformer(Classifier):
     """Fine-tunes a whole HUB encoder plus a fresh classification head. The class attributes are the recipe behind
     every number so far; change one per instance or in a subclass. Weights stay in memory, nothing is saved."""
