@@ -1,7 +1,7 @@
 """The paper's numbers. @matt.
 
 Per model, a train x test grid of macro-F1 (mean ± sd over seeds) with its dev column; then per test treatment how
-many tokens moved and how far (variants/severity.py). Reads only the folders it is handed, so partial runs report too.
+many tokens moved and by how many letters (variants/severity.py). Reads only the folders it is handed, so partial runs report too.
 """
 
 import json
@@ -13,7 +13,7 @@ import numpy as np
 from data import load_sentimix
 from harness.run import treated
 from harness.treat import TREATMENTS
-from variants.severity import severity
+from variants.severity import levenshtein
 
 SHORT = {
     "none": "none",
@@ -47,5 +47,5 @@ def report(runs: dict[tuple[str, str, int], Path], tests: dict[str, Path]) -> No
                        for before, after in zip(original["toks"], respelled["toks"])
                        if before != after]
             share = len(changed) / sum(len(tweet["toks"]) for tweet in published)
-            mean_severity = np.mean([severity(before, after) for before, after in changed])
-            print(f"\ntest {SHORT[treatment]}: {share:.1%} of tokens changed, mean severity {mean_severity:.2f}")
+            mean_distance = np.mean([levenshtein(before, after) for before, after in changed])
+            print(f"\ntest {SHORT[treatment]}: {share:.1%} of tokens changed, mean edit distance {mean_distance:.2f}")
