@@ -16,24 +16,22 @@ parser.add_argument("--treatments", nargs="+", default=list(TREATMENTS), choices
 parser.add_argument("--seeds", type=int, default=3)
 args = parser.parse_args()
 
-treatments = []
+tests = {}
 for treatment in args.treatments:
     try:
-        treat("test", treatment, TEST_SEED)
-        treatments.append(treatment)
+        tests[treatment] = treat("test", treatment, TEST_SEED)
     except NotImplementedError:
         print(f"skipping {treatment}: variant not implemented")
 
+runs = []
 for seed in range(args.seeds):
-    for treatment in treatments:
-        treat("train", treatment, seed)
-        treat("dev", treatment, seed)
-    for model in args.models:
-        for treatment in treatments:
+    for treatment in tests:
+        train, dev = treat("train", treatment, seed), treat("dev", treatment, seed)
+        for model in list(args.models):
             try:
-                run(model, treatment, seed)
+                runs.append(run(model, seed, train, dev, tests))
             except NotImplementedError:
                 print(f"skipping {model}: not implemented")
-                break
+                args.models.remove(model)
 
-report()
+report(runs, tests)

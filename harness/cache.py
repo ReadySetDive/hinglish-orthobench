@@ -3,12 +3,13 @@ import inspect
 import json
 from functools import wraps
 from pathlib import Path
+from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = ".cache_key"
 
 
-def cached(out: str, depends_on: str | list[str] = []):
+def cached(out: str, depends_on: str | list[str] | Callable[..., list] = []):
     deps = [depends_on] if isinstance(depends_on, str) else depends_on
 
     def deco(f):
@@ -20,8 +21,9 @@ def cached(out: str, depends_on: str | list[str] = []):
             bound.apply_defaults()
             args = {k: v for k, v in bound.arguments.items() if k != "out"}
             folder = ROOT / out.format(**args)
-            inputs = {p: hash_path(ROOT / p) for p in (d.format(**args) for d in deps)}
-            key = hashlib.sha256(json.dumps([inputs, args], sort_keys=True, default=str).encode()).hexdigest()
+            paths = deps(**args) if callable(deps) else [d.format(**args) for d in deps]
+            inputs = {relative(p): hash_path(ROOT / p) for p in paths}
+            key = hashlib.sha256(json.dumps([inputs, args], sort_keys=True, default=relative).encode()).hexdigest()
             record = folder / RECORD
             if record.exists() and record.read_text() == key:
                 return folder
@@ -34,6 +36,11 @@ def cached(out: str, depends_on: str | list[str] = []):
         return wrapper
 
     return deco
+
+
+def relative(p) -> str:
+    """Paths go into the key relative to the repo, so results/ can move between machines."""
+    return p.relative_to(ROOT).as_posix() if isinstance(p, Path) and p.is_relative_to(ROOT) else str(p)
 
 
 def hash_path(p: Path) -> str:
