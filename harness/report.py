@@ -1,7 +1,7 @@
 """The paper's numbers. @matt.
 
 Per model, a train x test grid of macro-F1 (mean ± sd over seeds) with its dev column; then per test treatment how
-many tokens moved and how far (variants/severity.py). Reads only the folders it is handed, so partial runs still report.
+many tokens moved and how far (variants/severity.py). Reads only the folders it is handed, so partial runs report too.
 """
 
 import json
@@ -10,7 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
-from harness.run import tweets
+from data import load_sentimix
+from harness.run import treated
 from harness.treat import TREATMENTS
 from variants.severity import severity
 
@@ -23,26 +24,28 @@ SHORT = {
 }
 
 
-def report(runs: list[Path], tests: dict[str, Path]) -> None:
-    f1 = defaultdict(list)   # (model, train, set) -> one macro-F1 per seed
-    for folder in runs:
-        model, _, train, _ = folder.name.split("-")
-        for name, score in json.loads((folder / "scores.json").read_text()).items():
-            f1[model, train, name].append(score)
+def report(runs: dict[tuple[str, str, int], Path], tests: dict[str, Path]) -> None:
+    f1 = defaultdict(list)   # (model, train treatment, scored set) -> one macro-F1 per seed
+    for (model, train, _), folder in runs.items():
+        for scored_set, score in json.loads((folder / "scores.json").read_text()).items():
+            f1[model, train, scored_set].append(score)
 
-    columns = [("dev", "dev")] + [(SHORT[t], f"test-{t}") for t in TREATMENTS]
+    columns = {"dev": "dev", **{f"test-{treatment}": SHORT[treatment] for treatment in TREATMENTS}}
     for model in sorted({model for model, _, _ in f1}):
-        print(f"\n{model:27}" + "".join(f"{header:>12}" for header, _ in columns))
+        print(f"\n{model:27}" + "".join(f"{header:>12}" for header in columns.values()))
         for train in TREATMENTS:
-            cells = [f1.get((model, train, name)) for _, name in columns]
+            cells = [f1.get((model, train, scored_set)) for scored_set in columns]
             if any(cells):
-                row = (f"{np.mean(c):.3f}±{np.std(c):.3f}".rjust(12) if c else " " * 12 for c in cells)
-                print(f"  train {SHORT[train]:20}" + "".join(row))
+                row = [f"{np.mean(c):.3f}±{np.std(c):.3f}" if c else "" for c in cells]
+                print(f"  train {SHORT[train]:20}" + "".join(f"{cell:>12}" for cell in row))
 
-    original = tweets(tests["none"])
-    for t, folder in tests.items():
-        if t != "none":
-            pairs = [(a, b) for o, r in zip(original, tweets(folder)) for a, b in zip(o["toks"], r["toks"]) if a != b]
-            share = len(pairs) / sum(len(o["toks"]) for o in original)
-            mean = np.mean([severity(a, b) for a, b in pairs])
-            print(f"\ntest {SHORT[t]}: {share:.1%} of tokens changed, mean severity {mean:.2f}")
+    published = load_sentimix("test")
+    for treatment, folder in tests.items():
+        if treatment != "none":
+            changed = [(before, after)
+                       for original, respelled in zip(published, treated(folder))
+                       for before, after in zip(original["toks"], respelled["toks"])
+                       if before != after]
+            share = len(changed) / sum(len(tweet["toks"]) for tweet in published)
+            mean_severity = np.mean([severity(before, after) for before, after in changed])
+            print(f"\ntest {SHORT[treatment]}: {share:.1%} of tokens changed, mean severity {mean_severity:.2f}")

@@ -40,7 +40,7 @@ def cached(out: str, depends_on: str | list[str] | Callable[..., list] = []):
 
 def relative(p) -> str:
     """Paths go into the key relative to the repo, so results/ can move between machines."""
-    return p.relative_to(ROOT).as_posix() if isinstance(p, Path) and p.is_relative_to(ROOT) else str(p)
+    return p.relative_to(ROOT).as_posix() if isinstance(p, Path) else str(p)
 
 
 def hash_path(p: Path) -> str:
