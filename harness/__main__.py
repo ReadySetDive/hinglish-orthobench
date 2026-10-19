@@ -1,7 +1,7 @@
 """python -m harness [--models ...] [--treatments ...] [--seeds N]: the whole benchmark, then the report. @matt.
 
-Every step is cached under results/, so a rerun only redoes what changed. A treatment whose variant is still
-NotImplemented is skipped with a line saying so, as is a model; everything else fails loudly.
+Every step is cached under results/, so a rerun only redoes what changed. A variant or model that is still a stub
+fails loudly; pick around it with --treatments and --models.
 """
 
 import argparse
@@ -16,22 +16,11 @@ parser.add_argument("--treatments", nargs="+", default=list(TREATMENTS), choices
 parser.add_argument("--seeds", type=int, default=3)
 args = parser.parse_args()
 
-tests = {}
-for treatment in args.treatments:
-    try:
-        tests[treatment] = treat("test", treatment, TEST_SEED)
-    except NotImplementedError:
-        print(f"skipping {treatment}: variant not implemented")
-
-runs = []
+tests = {treatment: treat("test", treatment, TEST_SEED) for treatment in args.treatments}
+runs = {}
 for seed in range(args.seeds):
-    for treatment in tests:
+    for treatment in args.treatments:
         train, dev = treat("train", treatment, seed), treat("dev", treatment, seed)
-        for model in list(args.models):
-            try:
-                runs.append(run(model, seed, train, dev, tests))
-            except NotImplementedError:
-                print(f"skipping {model}: not implemented")
-                args.models.remove(model)
-
+        for model in args.models:
+            runs[model, treatment, seed] = run(model, seed, train, dev, tests)
 report(runs, tests)

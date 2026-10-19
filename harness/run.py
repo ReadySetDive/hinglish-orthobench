@@ -2,11 +2,13 @@
 
 run("hingbert", 0, train, dev, tests) -> results/runs/hingbert-train-none-s0/ with
   scores.json  {"dev": macro-F1, "test-none": macro-F1, "test-normalization_rule_based": ...}
-  probs.json   {"dev": [[p_neg, p_neu, p_pos], ...], "test-none": [...], ...}, rows in tweets.json order, columns data.LABELS
+  probs.json   the class probabilities behind them, rows in tweets.json order, columns in data.LABELS order,
+               kept because significance tests between treatments need per-tweet predictions
 Weights are not kept: refitting is 5 minutes, keeping is 1.2 GB.
 """
 
 import json
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -19,31 +21,38 @@ from models import HUB, CharTfidf, Transformer, WordTfidf
 
 TEST_SEED = 0   # every model sees the same test sets; train and dev follow the run's seed
 MODELS = {
-    "wordtfidf": lambda seed: WordTfidf(),
+    "wordtfidf": lambda seed: WordTfidf(),   # deterministic: the seed only varies its treated train set
     "chartfidf": lambda seed: CharTfidf(),
-    **{name: lambda seed, name=name: Transformer(name, seed) for name in HUB},
+    **{name: partial(Transformer, name) for name in HUB},
 }
 
 
-def tweets(folder: Path) -> list:
+def treated(folder: Path) -> list:
     return json.loads((folder / "tweets.json").read_text(encoding="utf-8"))
 
 
-def texts(tweets): return [" ".join(t["toks"]) for t in tweets]
-def labels(tweets): return [t["label"] for t in tweets]
+def texts(tweets): return [" ".join(tweet["toks"]) for tweet in tweets]
+def labels(tweets): return [tweet["label"] for tweet in tweets]
 
 
-@cached(out="results/runs/{model}-{train.name}",
-        depends_on=lambda model, seed, train, dev, tests: [train, dev, *tests.values(), "models/_base.py", "models/tfidf.py"])
+@cached(out="results/runs/{model}-{train.name}", depends_on=lambda model, seed, train, dev, tests: [
+    train,
+    dev,
+    *tests.values(),
+    "models/_base.py",
+    "models/tfidf.py",
+])
 def run(model: str, seed: int, train: Path, dev: Path, tests: dict[str, Path], out: Path) -> None:
-    train_tweets, dev_tweets = tweets(train), tweets(dev)
+    train_tweets, dev_tweets = treated(train), treated(dev)
     clf = MODELS[model](seed)
     clf.fit(texts(train_tweets), labels(train_tweets), texts(dev_tweets), labels(dev_tweets))
-    sets = {"dev": dev_tweets, **{f"test-{t}": tweets(folder) for t, folder in tests.items()}}
-    probs = {name: np.asarray(clf.predict_proba(texts(tw))) for name, tw in sets.items()}
-    scores = {name: f1_score(labels(sets[name]), [LABELS[i] for i in p.argmax(axis=1)], average="macro") for name, p in probs.items()}
+
+    scored = {"dev": dev_tweets, **{f"test-{treatment}": treated(folder) for treatment, folder in tests.items()}}
+    probs = {name: clf.predict_proba(texts(tweets)) for name, tweets in scored.items()}
+    predictions = {name: [LABELS[i] for i in np.argmax(p, axis=1)] for name, p in probs.items()}
+    scores = {name: f1_score(labels(scored[name]), predictions[name], average="macro") for name in scored}
     (out / "scores.json").write_text(json.dumps(scores))
-    (out / "probs.json").write_text(json.dumps({name: p.round(4).tolist() for name, p in probs.items()}))
+    (out / "probs.json").write_text(json.dumps({name: np.round(p, 4).tolist() for name, p in probs.items()}))
 
 
 if __name__ == "__main__":
