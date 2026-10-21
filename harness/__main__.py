@@ -13,7 +13,7 @@ from harness.treat import TRAIN_TREATMENTS, TREATMENTS, treat
 parser = argparse.ArgumentParser()
 parser.add_argument("--models", nargs="+", default=list(MODELS), choices=list(MODELS))
 parser.add_argument("--treatments", nargs="+", default=list(TRAIN_TREATMENTS), choices=list(TRAIN_TREATMENTS))
-parser.add_argument("--seeds", type=int, default=3)
+parser.add_argument("--seeds", type=int, default=1)
 args = parser.parse_args()
 
 tests = {treatment: treat("test", treatment, TEST_SEED) for treatment in args.treatments if treatment in TREATMENTS}
