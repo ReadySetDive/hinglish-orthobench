@@ -21,9 +21,8 @@ from models import HUB, CharTfidf, Transformer, WordTfidf
 
 TEST_SEED = 0   # every model sees the same test sets; train and dev follow the run's seed
 MODELS = {
-    # disabled until models/tfidf.py is implemented
-    # "wordtfidf": lambda seed: WordTfidf(),
-    # "chartfidf": lambda seed: CharTfidf(),
+    "wordtfidf": lambda seed: WordTfidf(),   # deterministic: the seed only varies its treated train set
+    "chartfidf": lambda seed: CharTfidf(),
     **{name: partial(Transformer, name) for name in HUB},
 }
 
