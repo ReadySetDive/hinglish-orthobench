@@ -188,14 +188,15 @@ def _candidate_pairs(row: Row) -> Iterable[tuple[str, str]]:
 
     # 2. for each aligned pair, check if it is a valid candidate for normalization
     for source_index, target_index in aligned_pairs:
-        # for a word: all possible spellings are k/a variants, and the standard spelling is k/a "canonical"
-        variant = source[source_index]
-        canonical = target[target_index]
         
         # A. source or target word is missing (i.e., insertion or deletion). not a valid pair
         if source_index is None or target_index is None:
             continue
-
+        
+        # for a word: all possible spellings are k/a variants, and the standard spelling is k/a "canonical"
+        variant = source[source_index]
+        canonical = target[target_index]
+        
         # B. source word is not tagged as Hindi. not valid!
         if tags[source_index] != _HINDI_TAG:
             continue
