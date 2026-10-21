@@ -1,7 +1,8 @@
 """The paper's numbers. @matt.
 
 Per model, a train x test grid of macro-F1 (mean ± sd over seeds) with its dev column; then per test treatment how
-many tokens moved and by how many letters (variants/severity.py). Reads only the folders it is handed, so partial runs report too.
+many tokens moved and by how many letters (variants/severity.py). Reads only the folders it is handed, so partial
+runs report too.
 """
 
 import json
@@ -12,11 +13,12 @@ import numpy as np
 
 from data import load_sentimix
 from harness.run import treated
-from harness.treat import TREATMENTS
+from harness.treat import TRAIN_TREATMENTS, TREATMENTS
 from variants.severity import levenshtein
 
 SHORT = {
     "none": "none",
+    "none_duplicated": "none-dup",
     "normalization_rule_based": "norm-rule",
     "normalization_natural_lang": "norm-att",
     "denormalization_rule_based": "denorm-rule",
@@ -33,7 +35,7 @@ def report(runs: dict[tuple[str, str, int], Path], tests: dict[str, Path]) -> No
     columns = {"dev": "dev", **{f"test-{treatment}": SHORT[treatment] for treatment in TREATMENTS}}
     for model in sorted({model for model, _, _ in f1}):
         print(f"\n{model:27}" + "".join(f"{header:>12}" for header in columns.values()))
-        for train in TREATMENTS:
+        for train in TRAIN_TREATMENTS:
             cells = [f1.get((model, train, scored_set)) for scored_set in columns]
             if any(cells):
                 row = [f"{np.mean(c):.3f}±{np.std(c):.3f}" if c else "" for c in cells]

@@ -45,7 +45,10 @@ def relative(p) -> str:
 
 def hash_path(p: Path) -> str:
     if p.is_dir():
-        files = sorted(q for q in p.rglob("*") if q.is_file() and q.name != RECORD and "__pycache__" not in q.parts)
+        files = sorted(
+            (q for q in p.rglob("*") if q.is_file() and q.name != RECORD and "__pycache__" not in q.parts),
+            key=lambda q: q.relative_to(p).as_posix(),   # Windows orders Paths case-insensitively, Linux doesn't
+        )
         return hashlib.sha256("".join(f"{q.relative_to(p).as_posix()}\0{hash_path(q)}\0" for q in files).encode()).hexdigest()
     if p.is_file():
         with p.open("rb") as fh:

@@ -8,15 +8,15 @@ import argparse
 
 from harness.report import report
 from harness.run import MODELS, TEST_SEED, run
-from harness.treat import TREATMENTS, treat
+from harness.treat import TRAIN_TREATMENTS, TREATMENTS, treat
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--models", nargs="+", default=list(MODELS), choices=list(MODELS))
-parser.add_argument("--treatments", nargs="+", default=list(TREATMENTS), choices=list(TREATMENTS))
+parser.add_argument("--treatments", nargs="+", default=list(TRAIN_TREATMENTS), choices=list(TRAIN_TREATMENTS))
 parser.add_argument("--seeds", type=int, default=3)
 args = parser.parse_args()
 
-tests = {treatment: treat("test", treatment, TEST_SEED) for treatment in args.treatments}
+tests = {treatment: treat("test", treatment, TEST_SEED) for treatment in args.treatments if treatment in TREATMENTS}
 runs = {}
 for seed in range(args.seeds):
     for treatment in args.treatments:
