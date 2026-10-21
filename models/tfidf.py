@@ -1,66 +1,158 @@
-"""TF-IDF + logistic regression baselines: the two classical models from the proposal. @charlie.
+import argparse
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import platform
 
-  python -m models.tfidf      # trains both on SentiMix train, tunes on dev, prints dev macro-F1
-
-Why: the proposal compares four models (word TF-IDF, char TF-IDF, HingMBERT, mmBERT) on clean, attested-respelled
-and rule-respelled test sets. These two are the cheap, interpretable end of that lineup, and char n-grams are
-expected to shrug off respellings that word features cannot.
-
-Contract:
-  - two classes, WordTfidf and CharTfidf, each with fit / predict / predict_proba as documented below. The same
-    three methods will wrap the BERT models, so the harness can treat all four alike.
-  - scikit-learn only (TfidfVectorizer + LogisticRegression). Fixed random_state so runs repeat.
-  - data: data.load_sentimix("train") and ("dev") give list[Tweet]; the harness hands the model
-    " ".join(t["toks"]) as the text and t["label"] as the label. Labels are "negative", "neutral", "positive" and predict_proba columns are in that order
-    (data.LABELS).
-  - the harness calls fit once, then predict / predict_proba on the clean test set and on every respelled test
-    set, so predict must accept text it has never seen without error.
-  - model selection (C, n-gram ranges, whatever you tune) happens on dev only. Never look at test.
-"""
+import joblib
+import numpy as np
+import scipy
+import sklearn
+from sklearn.exceptions import NotFittedError
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+from sklearn.pipeline import Pipeline
 
 from data import LABELS, load_sentimix
 
 
-class WordTfidf:
-    """Word-level TF-IDF + logistic regression.
-
-    A reasonable starting point: TfidfVectorizer(ngram_range=(1, 2), lowercase=True, min_df=2, sublinear_tf=True,
-    token_pattern=r"\\S+") and LogisticRegression(max_iter=2000), with C chosen on dev. Change anything that
-    dev says to change.
-    """
-
-    def fit(self, texts: list[str], labels: list[str],
-            dev_texts: list[str] | None = None, dev_labels: list[str] | None = None):
-        """Fit on train. If dev is given, use it to pick hyperparameters, then refit on train. Return self."""
-        raise NotImplementedError
-
-    def predict(self, texts: list[str]) -> list[str]:
-        """One label string per text, in order."""
-        raise NotImplementedError
-
-    def predict_proba(self, texts: list[str]):
-        """Array of shape (len(texts), 3), columns in LABELS order, rows summing to 1."""
-        raise NotImplementedError
+def _validate_split(texts, labels, name):
+    if len(texts) == 0 or len(texts) != len(labels):
+        raise ValueError(f"{name} texts and labels must be non-empty and have equal lengths")
+    if not set(labels).issubset(LABELS):
+        raise ValueError(f"{name} labels must be drawn from {LABELS}")
 
 
-class CharTfidf:
-    """Character-level TF-IDF + logistic regression. Same three methods as WordTfidf.
+class _TfidfClassifier:
+    analyzer = "word"
+    ngram_range = (1, 2)
+    c_values = (0.5, 1.0, 2.0)
 
-    A reasonable starting point: TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), lowercase=True,
-    min_df=2, sublinear_tf=True).
-    """
+    def __init__(self, *, random_state: int = 544):
+        self.random_state = random_state
+
+    def _classifier(self, c: float) -> LogisticRegression:
+        return LogisticRegression(C=c, max_iter=2000, solver="lbfgs", random_state=self.random_state)
 
     def fit(self, texts: list[str], labels: list[str],
             dev_texts: list[str] | None = None, dev_labels: list[str] | None = None):
-        raise NotImplementedError
+        _validate_split(texts, labels, "train")
+        if len(set(labels)) < 2:
+            raise ValueError("train must contain at least two sentiment classes")
+        if (dev_texts is None) != (dev_labels is None):
+            raise ValueError("dev_texts and dev_labels must be supplied together")
+        if dev_texts is not None:
+            _validate_split(dev_texts, dev_labels, "dev")
+
+        vectorizer = TfidfVectorizer(
+            analyzer=self.analyzer, ngram_range=self.ngram_range,
+            lowercase=True, min_df=2, sublinear_tf=True,
+            token_pattern=r"\S+" if self.analyzer == "word" else None,
+        )
+        train_features = vectorizer.fit_transform(texts)
+        self.best_c_, self.dev_scores_ = 1.0, []
+        if dev_texts is not None:
+            dev_features = vectorizer.transform(dev_texts)
+            best_score = -1.0
+            for c in sorted(self.c_values):
+                candidate = self._classifier(c).fit(train_features, labels)
+                score = float(f1_score(dev_labels, candidate.predict(dev_features),
+                                       labels=LABELS, average="macro", zero_division=0))
+                self.dev_scores_.append({"C": c, "macro_f1": score})
+                if score > best_score:
+                    self.best_c_, best_score = c, score
+
+        classifier = self._classifier(self.best_c_).fit(train_features, labels)
+        self.pipeline_ = Pipeline([("tfidf", vectorizer), ("clf", classifier)])
+        return self
 
     def predict(self, texts: list[str]) -> list[str]:
-        raise NotImplementedError
+        return [LABELS[i] for i in self.predict_proba(texts).argmax(axis=1)]
 
-    def predict_proba(self, texts: list[str]):
-        raise NotImplementedError
+    def predict_proba(self, texts: list[str]) -> np.ndarray:
+        if not hasattr(self, "pipeline_"):
+            raise NotFittedError(f"Call fit before predicting with {type(self).__name__}")
+        probabilities = np.zeros((len(texts), len(LABELS)), dtype=float)
+        if len(texts) == 0:
+            return probabilities
+        raw = self.pipeline_.predict_proba(texts)
+        for column, label in enumerate(self.pipeline_.classes_):
+            probabilities[:, LABELS.index(label)] = raw[:, column]
+        return probabilities
+
+
+class WordTfidf(_TfidfClassifier):
+    pass
+
+
+class CharTfidf(_TfidfClassifier):
+    analyzer = "char_wb"
+    ngram_range = (2, 5)
+
+
+def _metrics(labels, predictions):
+    return {
+        "macro_f1": float(f1_score(labels, predictions, labels=LABELS, average="macro", zero_division=0)),
+        "accuracy": float(accuracy_score(labels, predictions)),
+        "per_class_f1": dict(zip(LABELS, f1_score(labels, predictions, labels=LABELS,
+                                                average=None, zero_division=0).tolist())),
+        "confusion_matrix": confusion_matrix(labels, predictions, labels=LABELS).tolist(),
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Train TF-IDF baselines on SentiMix train; select C on dev.")
+    parser.add_argument("--output-dir", type=Path,
+                        default=Path(__file__).resolve().parents[1] / "results" / "tfidf")
+    args = parser.parse_args(argv)
+
+    train, dev = load_sentimix("train"), load_sentimix("dev")
+    train_texts, train_labels = [" ".join(t["toks"]) for t in train], [t["label"] for t in train]
+    dev_texts, dev_labels = [" ".join(t["toks"]) for t in dev], [t["label"] for t in dev]
+    _validate_split(train_texts, train_labels, "train")
+    _validate_split(dev_texts, dev_labels, "dev")
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    print(f"SentiMix: {len(train)} train, {len(dev)} dev; label order: {LABELS}", flush=True)
+
+    majority = Counter(train_labels).most_common(1)[0][0]
+    report = {
+        "train_size": len(train), "dev_size": len(dev), "label_order": list(LABELS),
+        "versions": {"python": platform.python_version(), "scikit-learn": sklearn.__version__,
+                     "numpy": np.__version__, "scipy": scipy.__version__},
+        "split_sha256": {name: hashlib.sha256(json.dumps(rows, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+                         for name, rows in (("train", train), ("dev", dev))},
+        "majority": {"label": majority, **_metrics(dev_labels, [majority] * len(dev))},
+        "models": {},
+    }
+    print(f"Majority baseline: dev macro-F1={report['majority']['macro_f1']:.4f}", flush=True)
+
+    for name, model_type in (("wordtfidf", WordTfidf), ("chartfidf", CharTfidf)):
+        print(f"Training {name} and selecting C on dev...", flush=True)
+        model = model_type().fit(train_texts, train_labels, dev_texts, dev_labels)
+        probabilities = model.predict_proba(dev_texts)
+        predictions = [LABELS[i] for i in probabilities.argmax(axis=1)]
+        scores = _metrics(dev_labels, predictions)
+        report["models"][name] = {
+            **scores, "selected_C": model.best_c_, "dev_candidates": model.dev_scores_,
+            "random_state": model.random_state, "analyzer": model.analyzer,
+            "ngram_range": list(model.ngram_range), "min_df": 2, "sublinear_tf": True,
+            "lowercase": True, "max_iter": 2000, "solver": "lbfgs",
+            "n_features": len(model.pipeline_.named_steps["tfidf"].vocabulary_),
+        }
+        joblib.dump(model.pipeline_, args.output_dir / f"{name}.joblib")
+        with (args.output_dir / f"{name}-dev.jsonl").open("w", encoding="utf-8") as output:
+            for tweet, prediction, probs in zip(dev, predictions, probabilities):
+                output.write(json.dumps({"id": tweet["id"], "gold": tweet["label"],
+                                         "prediction": prediction, "probabilities": probs.tolist()},
+                                        ensure_ascii=False) + "\n")
+        print(f"{name}: C={model.best_c_:g}, dev macro-F1={scores['macro_f1']:.4f}, "
+              f"accuracy={scores['accuracy']:.4f}", flush=True)
+
+    (args.output_dir / "scores.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(f"Saved scores, pipelines and dev predictions to {args.output_dir}", flush=True)
 
 
 if __name__ == "__main__":
-    # Train both on train, tune on dev, print dev macro-F1 (sklearn.metrics.f1_score(..., average="macro")).
-    raise NotImplementedError
+    main()
