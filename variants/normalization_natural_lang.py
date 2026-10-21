@@ -1,6 +1,6 @@
-"""normalization_natural_lang. @samruddhi. Contract: variants/README.md."""
+"""normalization_natural_lang. @samruddhi. Contract: variants/README.md.
 
-"""Human-attested Hindi spelling normalization derived from hinglishNorm.
+Human-attested Hindi spelling normalization derived from hinglishNorm.
 
 The public function follows the shared contract in ``variants/README.md``.  The
 expensive work is done once, when this module is imported: sentence pairs are
