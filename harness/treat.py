@@ -31,14 +31,14 @@ VARIANTS = {f.__name__: f for f in (
 )}
 TREATMENTS = (   # every test set gets each of these; this is the paper's grid order
     "normalization_natural_lang",
-    "normalization_rule_based",
+    # "normalization_rule_based",   # disabled until variants/normalization_rule_based.py is implemented
     "none",
     "denormalization_natural_lang",
     "denormalization_rule_based",
 )
 TRAIN_TREATMENTS = (
     "normalization_natural_lang",
-    "normalization_rule_based",
+    # "normalization_rule_based",   # disabled until variants/normalization_rule_based.py is implemented
     "none",
     "none_duplicated",
     "denormalization_natural_lang",
