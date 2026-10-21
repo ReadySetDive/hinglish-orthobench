@@ -25,6 +25,35 @@ uv run python variants/severity.py       # run any file like this (stubs raise N
 
 Your file's docstring says what it has to do. `variants/README.md` has the shared contract for the four variant functions.
 
+## TF-IDF baselines
+
+From the repository root, run `python -m models.tfidf`. The word model uses
+whitespace-delimited 1-2-grams (including punctuation and emoji); the character
+model uses `char_wb` 2-5-grams. Both use `min_df=2`, sublinear TF, lowercasing,
+and L2 logistic regression with `max_iter=2000` and seed 544.
+
+Each model selects C from 0.5, 1.0, and 2.0 using development macro-F1, choosing
+the smaller C on ties. Vocabulary, IDF, and classifier weights are fitted only
+on train. Calling `fit` without dev uses C=1.0. The training command never loads
+the test split. It also reports a majority baseline selected from train.
+
+Outputs go to the Git-ignored `results/tfidf/` directory; use `--output-dir PATH`
+to choose another location:
+
+- `scores.json`: selected parameters, candidate dev scores, macro-F1, accuracy,
+  per-class F1, confusion matrices (rows=gold, columns=predicted), package versions,
+  and SHA-256 hashes of the cleaned split records serialized as JSON with sorted keys.
+- `wordtfidf-dev.jsonl` and `chartfidf-dev.jsonl`: aligned IDs, gold labels,
+  predictions, and probabilities in `negative, neutral, positive` order.
+- `wordtfidf.joblib` and `chartfidf.joblib`: complete fitted sklearn pipelines.
+
+TF-IDF-only CPU work can use a Python 3.11+ virtual environment with
+`python -m pip install numpy scikit-learn pytest`; importing these models does
+not load PyTorch or transformers. The full benchmark still uses the dependencies
+installed by `uv sync`. Run `python -m pytest tests/test_tfidf.py` for the baseline
+tests, or `python -m pytest` for the full test suite. Unit tests use local fixtures
+and do not download data.
+
 ## Data loading and cleaning
 
 `data/_raw.py` downloads the published datasets on first use and caches them in
