@@ -4,6 +4,8 @@ run("hingbert", 0, train, dev, tests) -> results/runs/hingbert-train-none-s0/ wi
   scores.json  {"dev": macro-F1, "test-none": macro-F1, "test-normalization_rule_based": ...}
   probs.json   the class probabilities behind them, rows in tweets.json order, columns in data.LABELS order,
                kept because significance tests between treatments need per-tweet predictions
+run("hingbert", 0, train, dev, tests, flags) -> results/runs/hingbert-train-none-s0-final/ for flags at
+  results/flags/hingbert/final.json: the same, trained without the train tweets it lists (harness/clean.py)
 Weights are not kept: refitting is 5 minutes, keeping is 1.2 GB.
 """
 
@@ -35,15 +37,33 @@ def texts(tweets): return [" ".join(tweet["toks"]) for tweet in tweets]
 def labels(tweets): return [tweet["label"] for tweet in tweets]
 
 
-@cached(out="results/runs/{model}-{train.name}", depends_on=lambda model, seed, train, dev, tests: [
-    train,
-    dev,
-    *tests.values(),
-    "models/_base.py",
-    "models/tfidf.py",
-])
-def run(model: str, seed: int, train: Path, dev: Path, tests: dict[str, Path], out: Path) -> None:
+@cached(
+    out=lambda model, train, flags, **_: f"results/runs/{model}-{train.name}" + (f"-{flags.stem}" if flags else ""),
+    depends_on=lambda train, dev, tests, flags, **_: [
+        train,
+        dev,
+        *tests.values(),
+        *([flags] if flags else []),
+        "models/_base.py",
+        "models/tfidf.py",
+    ],
+)
+def run(
+    model: str,
+    seed: int,
+    train: Path,
+    dev: Path,
+    tests: dict[str, Path],
+    flags: Path | None = None,
+    *,
+    out: Path,   # filled in by @cached, by keyword
+) -> None:
     train_tweets, dev_tweets = treated(train), treated(dev)
+    if flags:
+        # A respelled copy keeps its tweet's id, so leaving out by id takes a flagged tweet out of every train
+        # treatment, its respelled copies included; that is why flagged tweets are left out here and not in treat.
+        flagged = set(json.loads(flags.read_text()))
+        train_tweets = [tweet for tweet in train_tweets if tweet["id"] not in flagged]
     clf = MODELS[model](seed)
     clf.fit(texts(train_tweets), labels(train_tweets), texts(dev_tweets), labels(dev_tweets))
 

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RECORD = ".cache_key"
 
 
-def cached(out: str, depends_on: str | list[str] | Callable[..., list] = []):
+def cached(out: str | Callable[..., str], depends_on: str | list[str] | Callable[..., list] = []):
     deps = [depends_on] if isinstance(depends_on, str) else depends_on
 
     def deco(f):
@@ -20,10 +20,12 @@ def cached(out: str, depends_on: str | list[str] | Callable[..., list] = []):
             bound = sig.bind_partial(*a, **kw)
             bound.apply_defaults()
             args = {k: v for k, v in bound.arguments.items() if k != "out"}
-            folder = ROOT / out.format(**args)
+            folder = ROOT / (out(**args) if callable(out) else out.format(**args))
             paths = deps(**args) if callable(deps) else [d.format(**args) for d in deps]
             inputs = {relative(p): hash_path(ROOT / p) for p in paths}
-            key = hashlib.sha256(json.dumps([inputs, args], sort_keys=True, default=relative).encode()).hexdigest()
+            # a parameter added with a None default must not invalidate every earlier result
+            keyed = {k: v for k, v in args.items() if v is not None}
+            key = hashlib.sha256(json.dumps([inputs, keyed], sort_keys=True, default=relative).encode()).hexdigest()
             record = folder / RECORD
             if record.exists() and record.read_text() == key:
                 return folder
