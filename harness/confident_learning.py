@@ -1,12 +1,14 @@
 """One round of confident learning: flag the train tweets whose given label is likely wrong, refit without them. @matt.
 
-confident_learning(tweets, ignored, make_model, seed, group_of) -> Round, in the paper's order:
-  out-of-fold          probabilities from FOLDS fold models, each predicting only tweets it never trained on (Sec. 3)
+confident_learning(tweets, ignored, make_model, seeds) -> Round, in the paper's order:
+  twins                nearly verbatim tweets, found by their text, so they can share a fold (ours, not the paper's)
+  out-of-fold          probabilities from FOLDS fold models per seed, each predicting only tweets it never trained on,
+                       averaged over seeds (Sec. 3)
   thresholds           t_j, the mean probability of class j over the tweets given j, their self-confidence (Eq. 2)
   confident joint      C, tweets counted by given label and guessed true label (Eq. 1)
   calibrated joint     Q̂, C rescaled into a joint distribution of given and true labels (Eq. 3)
   prune by noise rate  flag the n·Q̂[i][j] tweets given i that look most like j, per off-diagonal cell (PBNR, Sec. 3.2)
-  refit                one model on the tweets neither ignored nor flagged (unweighted; see refit)
+  refit                one model, seed seeds[0], on the tweets neither ignored nor flagged (unweighted; see refit)
 Ignored tweets (flagged by an earlier round or by hand) get probabilities, so a reader can see what the new fold models
 predict for them, but take no other part; n counts the rest. The dev set never enters, so it fairly measures a round.
 
@@ -14,6 +16,7 @@ Northcutt, Jiang & Chuang (2021). Confident Learning: Estimating Uncertainty in 
 Intelligence Research 70:1373-1411; arXiv 1911.00068. Equation numbers are the JAIR version's.
 """
 
+from itertools import takewhile
 from typing import TYPE_CHECKING, Callable, NamedTuple
 
 import numpy as np
@@ -32,13 +35,28 @@ def texts(tweets): return [" ".join(tweet["toks"]) for tweet in tweets]
 def labels(tweets): return [tweet["label"] for tweet in tweets]
 
 
-def out_of_fold_probabilities(tweets, learn_from, make_model, seed, group_of):
+def twins(tweets: list[Tweet]) -> list[str]:
+    """Each tweet's group key: its words lowercased, without the RT marker, handles or link, keeping only letters,
+    digits and single spaces. Tweets that share a key are nearly verbatim twins."""
+    # SentiMix's near copies are retweets and copies that differ in the handle, the RT marker, the link, punctuation
+    # and case, so those are set aside; this reproduces the first-round audit's groups. SentiMix tokenizes "@user" as
+    # "@" "user" and a link as "https // t . co / ..." at the tweet's end, so a handle is the word after "@" and a
+    # link runs from "https" on. A tweet with nothing left (only handles, a link, emoji) is no one's twin.
+    keys = []
+    for tweet in tweets:
+        words = list(takewhile(lambda word: word not in ("http", "https"), (tok.lower() for tok in tweet["toks"])))
+        words = [word for before, word in zip(["", *words], words) if word not in ("rt", "@") and before != "@"]
+        text = "".join(char for char in " ".join(words) if char.isalnum() or char == " ")
+        keys.append(" ".join(text.split()) or tweet["id"])
+    return keys
+
+
+def out_of_fold_probabilities(tweets, learn_from, make_model, seed):
     """Each tweet's class probabilities, columns in LABELS order, from a fold model that never trained on it."""
     # A model that trained on a tweet, or on its nearly verbatim twin, has learned that tweet's given label and repeats
     # it back, wrong or not, so twins share a fold. Only learn_from tweets are fit on: ignored labels are distrusted.
     # Folds are stratified by given label so each fold model learns every class in its usual share.
-    groups = [group_of.get(tweet["id"], tweet["id"]) for tweet in tweets]
-    folds = StratifiedGroupKFold(FOLDS, shuffle=True, random_state=seed).split(tweets, labels(tweets), groups)
+    folds = StratifiedGroupKFold(FOLDS, shuffle=True, random_state=seed).split(tweets, labels(tweets), twins(tweets))
     probs = np.zeros((len(tweets), len(LABELS)))
     for training_folds, held_out in folds:
         training = [tweets[i] for i in np.intersect1d(training_folds, learn_from)]
@@ -101,7 +119,7 @@ def label_issues(probs: np.ndarray, given: np.ndarray, learn_from: np.ndarray):
 
 class Round(NamedTuple):
     """One round's outcome; 1 - trace(joint) estimates the noise rate, the share of tweets with a wrong given label."""
-    probs: np.ndarray             # out-of-fold, len(tweets) x len(LABELS), ignored tweets included
+    probs: np.ndarray             # out-of-fold, averaged over seeds, len(tweets) x len(LABELS), ignored tweets included
     thresholds: np.ndarray        # t_j per class (Eq. 2)
     confident_joint: np.ndarray   # C, tweet counts (Eq. 1)
     joint: np.ndarray             # Q̂, sums to 1 (Eq. 3)
@@ -113,19 +131,19 @@ def confident_learning(
     tweets: list[Tweet],
     ignored: set[str],
     make_model: Callable[[int], "Classifier"],
-    seed: int,
-    group_of: dict[str, str],
+    seeds: list[int],
 ) -> Round:
     """One round over tweets, e.g. a treated train folder's tweets.json. ignored: ids already dropped. make_model:
-    shaped like harness.run.MODELS[name], called with seed for each fold model and the final one. group_of: tweet id
-    -> group id for nearly verbatim tweets, a tweet not in it being its own group. Groups only set folds; flags stay
-    per tweet, so a flagged tweet's twins are not dropped with it."""
+    shaped like harness.run.MODELS[name], called with each seed for that seed's fold models and with seeds[0] for the
+    final one. Twins only set folds; flags stay per tweet, so a flagged tweet's twins are not dropped with it."""
     learn_from = np.flatnonzero([tweet["id"] not in ignored for tweet in tweets])
-    probs = out_of_fold_probabilities(tweets, learn_from, make_model, seed, group_of)
+    # The thresholds and the joint are averages over thousands of tweets and hardly move between seeds, but the
+    # per-tweet probabilities near each cell's cutoff do; averaging them over seeds is what steadies the flags.
+    probs = np.mean([out_of_fold_probabilities(tweets, learn_from, make_model, seed) for seed in seeds], axis=0)
     given = np.array([LABELS.index(tweet["label"]) for tweet in tweets])
     flagged, thresholds, confident_joint, joint = label_issues(probs, given, learn_from)
     kept = [tweets[i] for i in np.setdiff1d(learn_from, flagged)]
     # The paper refits with class i's loss weighted by Q̂_{y*}[i] / Q̂[i][i] (column sum over diagonal cell), giving
     # back what pruning took (Sec. 3.2), but leaves training open; Classifier.fit takes no weights, so none are used.
-    model = make_model(seed).fit(texts(kept), labels(kept))
+    model = make_model(seeds[0]).fit(texts(kept), labels(kept))
     return Round(probs, thresholds, confident_joint, joint, [tweets[i]["id"] for i in flagged], model)

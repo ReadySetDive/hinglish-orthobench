@@ -1,5 +1,7 @@
 """harness/confident_learning.py on a hand-worked toy and on a round with a stub model; no datasets. @matt."""
 
+from collections import Counter
+
 import numpy as np
 
 from data import LABELS
@@ -61,9 +63,16 @@ def test_a_tweet_clearing_two_thresholds_counts_toward_the_likelier_of_those_two
 
 WORD_PROBS = {"bura": [0.8, 0.1, 0.1], "khabar": [0.1, 0.8, 0.1], "accha": [0.1, 0.1, 0.8]}
 # Ten tweets per given label, the tenth reading as another class, plus negative-10, which reads like negative-9.
-# Each tweet's second token is its id, so WordLookup's recorded texts name the tweets a model saw.
+# Each tweet's second token is its id, which makes its text its own, so WordLookup's recorded texts count the tweets
+# a model saw. Three neutral tweets are instead nearly verbatim twins, differing in the RT marker, a handle, a link,
+# punctuation and case.
+TWINS = {
+    "neutral-0": ["khabar", "twin"],
+    "neutral-1": ["RT", "@", "someone", ":", "khabar", "twin", "!"],
+    "neutral-2": ["khabar", "TWIN", "https", "//", "t", ".", "co", "/", "x"],
+}
 TWEETS = [
-    {"id": f"{label}-{k}", "label": label, "toks": [word, f"{label}-{k}"]}
+    {"id": f"{label}-{k}", "label": label, "toks": TWINS.get(f"{label}-{k}", [word, f"{label}-{k}"])}
     for label, words in [
         ("negative", ["bura"] * 9 + ["accha", "accha"]),
         ("neutral", ["khabar"] * 9 + ["bura"]),
@@ -72,11 +81,11 @@ TWEETS = [
     for k, word in enumerate(words)
 ]
 IGNORED = {"negative-10"}
-TWINS = ["neutral-0", "neutral-1", "neutral-2"]
+SEEDS = [3, 7]
 
 
 class WordLookup:
-    """A Classifier stand-in: a tweet's probabilities come from its first word. Remembers what it saw."""
+    """A Classifier stand-in: a tweet's probabilities come from its first sentiment word. Remembers what it saw."""
 
     def fit(self, texts, labels):
         self.fit_on = texts
@@ -84,29 +93,32 @@ class WordLookup:
 
     def predict_proba(self, texts):
         self.predicted_on = texts
-        return np.array([WORD_PROBS[text.split()[0]] for text in texts])
+        return np.array([WORD_PROBS[next(word for word in text.split() if word in WORD_PROBS)] for text in texts])
 
 
 def test_round_trains_on_learn_from_only_keeps_twins_in_one_fold_and_refits_without_flags():
     made = []
 
     def make_model(seed):
-        made.append(WordLookup())
-        return made[-1]
+        made.append((seed, WordLookup()))
+        return made[-1][1]
 
-    result = confident_learning(TWEETS, IGNORED, make_model, 0, {twin: "twins" for twin in TWINS})
+    result = confident_learning(TWEETS, IGNORED, make_model, SEEDS)
     assert result.flagged == ["negative-9", "neutral-9", "positive-9"]   # not negative-10, which is ignored
     assert result.probs.shape == (len(TWEETS), len(LABELS))
     np.testing.assert_allclose(result.probs.sum(axis=1), 1)   # every tweet was predicted, the ignored one too
     np.testing.assert_allclose(result.thresholds, 0.73)   # .673 for negative if negative-10 took part
     assert result.confident_joint.shape == result.joint.shape == (3, 3)
 
-    *fold_models, final = made
-    assert len(fold_models) == FOLDS and result.model is final
+    assert [seed for seed, _ in made] == [seed for seed in SEEDS for _ in range(FOLDS)] + [SEEDS[0]]
+    *fold_models, final = [model for _, model in made]
+    assert result.model is final
+    every_text = Counter(" ".join(tweet["toks"]) for tweet in TWEETS)
+    twin_texts = [" ".join(toks) for toks in TWINS.values()]
+    ignored_texts = Counter(" ".join(tweet["toks"]) for tweet in TWEETS if tweet["id"] in IGNORED)
     for model in fold_models:
-        trained = {text.split()[1] for text in model.fit_on}
-        predicted = {text.split()[1] for text in model.predicted_on}
-        assert trained == {tweet["id"] for tweet in TWEETS} - predicted - IGNORED
-        assert set(TWINS) <= predicted or predicted.isdisjoint(TWINS)
+        trained, predicted = Counter(model.fit_on), Counter(model.predicted_on)
+        assert trained == every_text - predicted - ignored_texts
+        assert sum(predicted[text] for text in twin_texts) in (0, len(TWINS))
     dropped = IGNORED | set(result.flagged)
     assert final.fit_on == [" ".join(tweet["toks"]) for tweet in TWEETS if tweet["id"] not in dropped]
