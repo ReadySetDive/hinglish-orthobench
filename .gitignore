@@ -13,3 +13,4 @@ models/weights/
 *.bin
 results
 slurm-*.out
+data/panel/
