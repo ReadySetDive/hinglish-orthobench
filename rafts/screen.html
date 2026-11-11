@@ -8,7 +8,8 @@
   :root {
     --bg: #fafaf8; --surface: #ffffff; --fg: #1e2226; --muted: #697078; --line: #d3d7da;
     --grey: #a3a9ae; --cut: #9aa0a6; --bad: #c43a4c; --accent: #2a6fd6; --good: #1a7f37; --warn: #a86b00;
-    --r0: #2a6fd6; --r1: #c06400; --r2: #1a8a3a; --r3: #b8336a; --r4: #0d7f8f; --r5: #7a4fc4; --r6: #8a7300; --r7: #d1432f;
+    --r0: #1f77b4; --r1: #e6730f; --r2: #2ca02c; --r3: #d62728; --r4: #9467bd; --r5: #8c564b;
+    --r6: #e377c2; --r7: #7f7f00; --r8: #17becf; --r9: #393b79; --r10: #c9a400; --r11: #637939;
     --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
     --deva: "Nirmala UI", "Noto Sans Devanagari", Mangal, sans-serif;
   }
@@ -16,7 +17,8 @@
     :root {
       --bg: #16181a; --surface: #1f2225; --fg: #e5e7e9; --muted: #9aa1a8; --line: #3b4045;
       --grey: #5f666c; --cut: #6c737a; --bad: #f07c8a; --accent: #6aa5ff; --good: #5cc97a; --warn: #e0a83a;
-      --r0: #6aa5ff; --r1: #f0a03a; --r2: #5cc97a; --r3: #f07cb0; --r4: #52c3d3; --r5: #b393f5; --r6: #d9c24a; --r7: #ff8a70;
+      --r0: #6aa5ff; --r1: #f0a03a; --r2: #5cc97a; --r3: #ff6b6b; --r4: #b393f5; --r5: #c49c84;
+      --r6: #f59bd4; --r7: #c8c84a; --r8: #52d3e3; --r9: #8f93e8; --r10: #ffd84a; --r11: #a3c46b;
       color-scheme: dark;
     }
   }
@@ -50,6 +52,7 @@
                paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
   .node.devanagari text { font: 600 15px var(--deva); }
   .node text .uses { font-weight: 400; fill: var(--muted); }
+  .node text.badge { font: 600 10px var(--mono); fill: var(--muted); text-anchor: middle; }
   .node.out text { fill: var(--muted); font-weight: 400; }
 
   aside { grid-column: 2; grid-row: 1 / 4; overflow-y: auto; border-left: 1px solid var(--line); background: var(--surface); padding: 12px; }
@@ -219,7 +222,7 @@ const ENGLISH_TESTS = [["hn", "hinglishNorm tags it English more than Hindi"], [
                        ["either", "either source says English"], ["both", "both sources say English"]];
 const POOLS = [["hn_first", "hinglishNorm first: Dakshina only adds rafts for spellings hinglishNorm lacks"],
                ["dk_first", "Dakshina first: hinglishNorm only adds links between spellings Dakshina lacks"],
-               ["attach", "Join both, refusing a link that would put two Devanagari words in one raft"],
+               ["attach", "Join both, refusing a link that would put two Devanagari words in one raft; the pairing with most annotators wins"],
                ["union", "Join both fully"], ["hn_only", "hinglishNorm only"], ["dk_only", "Dakshina only"]];
 const RULES = {
   hn_share: { name: "hinglishNorm: share", where: "links" },
@@ -287,18 +290,17 @@ function run(steps) {
   steps.forEach((step, i) => {
     if (!step.on || problems[i]) return;
     const by = `step ${i + 1}`;
+    // Shares are over all annotations of the spelling, so earlier steps never change them.
     if (step.id === "hn_share") {
-      const total = new Map();
-      for (const x of alive(hnRows)) total.set(x.w, (total.get(x.w) || 0) + x.c);
       for (const x of alive(hnRows)) {
-        x.share = x.c / ((H.kept[x.w] || 0) + total.get(x.w));
+        x.share = x.c / H.written[x.w];
         if (!passes(step.share, x.share)) x.cut = `${by}: ${(100 * x.share).toFixed(0)}% of annotations`;
       }
     } else if (step.id === "hn_floor") {
       for (const x of alive(hnRows)) if (x.c < step.min) x.cut = `${by}: made only ${x.c} time${x.c > 1 ? "s" : ""}`;
     } else if (step.id === "dk_share") {
       const total = new Map();
-      for (const x of alive(dkRows)) total.set(x.r, (total.get(x.r) || 0) + x.a);
+      for (const x of dkRows) total.set(x.r, (total.get(x.r) || 0) + x.a);
       for (const x of alive(dkRows)) {
         x.share = x.a / total.get(x.r);
         if (!passes(step.share, x.share)) x.cut = `${by}: ${(100 * x.share).toFixed(0)}% of its annotations`;
@@ -345,7 +347,8 @@ function pool(mode, hnRows, dkRows, by) {
     join(x.w, x.n); linkedHn.push(x); fromHn.add(x.w); fromHn.add(x.n);
   }
   const wordOf = new Map();        // for "attach": the Devanagari word a set already holds
-  if (useDk) for (const x of dkRows) {
+  // For "attach" the best-supported pairing claims a set first; sort keeps file order among ties.
+  if (useDk) for (const x of mode === "attach" ? [...dkRows].sort((a, b) => b.a - a.a) : dkRows) {
     if (mode === "hn_first" && hnSpellings.has(x.r)) { x.cut = `${by}: hinglishNorm has the spelling`; continue; }
     if (mode === "attach") {
       const a = root(x.r), b = root(x.dev), held = wordOf.get(a);
@@ -384,7 +387,7 @@ const percent = x => `${Math.round(100 * x)}%`;
 const hindiUses = s => (E.sentimix[s] || [0])[0];
 const SVG = "http://www.w3.org/2000/svg";
 const POINTS_PER_INCH = 72;
-const RAFT_COLOURS = 8;
+const RAFT_COLOURS = 12;
 
 const SHORT_TESTS = { hn: "hinglishNorm tag", sm: "SentiMix tag", either: "either source", both: "both sources" };
 const SHORT_POOLS = { hn_first: "hinglishNorm first", dk_first: "Dakshina first", attach: "attach", union: "union",
@@ -402,9 +405,6 @@ function short(step) {
   }
 }
 
-// The shares the labels show when the share rule did not compute one.
-const hnAnnotations = new Map(Object.entries(E.hinglishnorm.kept));
-for (const [w, , c] of E.hinglishnorm.changes) hnAnnotations.set(w, (hnAnnotations.get(w) || 0) + c);
 const totalHindiUses = Object.values(E.sentimix).reduce((sum, [h]) => sum + h, 0);
 
 // ---------- Tangles: the unfiltered candidate graph's components, which no rule changes ----------
@@ -439,19 +439,30 @@ const tangles = buildTangles();
 const tangleOf = new Map(tangles.flatMap(t => t.members.map(s => [s, t])));
 const layouts = new Map();
 
-let steps = store.get("raft-browser-steps", clone(PICK));
-if (steps.length !== PICK.length || !steps.every(s => RULES[s.id])) steps = clone(PICK);
+// Saved rules run only if every rule is there once, with exactly its settings, each a value the controls offer.
+function savedSteps(saved) {
+  const offered = { share: SHARES, test: ENGLISH_TESTS, mode: POOLS };
+  const valid = s => {
+    const pick = PICK.find(p => p.id === s?.id);
+    return pick && JSON.stringify(Object.keys(s).sort()) === JSON.stringify(Object.keys(pick).sort()) && typeof s.on === "boolean"
+      && Object.entries(s).every(([k, v]) => k === "id" || k === "on" || (k === "min" ? Number.isInteger(v) && v >= 1 && v <= 50 : offered[k].some(([x]) => x === v)));
+  };
+  const ok = Array.isArray(saved) && saved.length === PICK.length && saved.every(valid)
+    && new Set(saved.map(s => s.id)).size === PICK.length && saved.find(s => s.id === "pool").on;
+  return ok ? saved : clone(PICK);
+}
+let steps = savedSteps(store.get("raft-browser-steps", null));
 let result, rowOf, pooled, raftOf, droppedWhy;
 let order = [], at = store.get("raft-browser-at", 0);
+if (!Number.isInteger(at)) at = 0;
 let graphviz = null, graph = null, view = [0, 0, 1, 1];
 let dragFrom = null, dropAt = null;
 
 // ---------- Rules panel ----------
 
-function sameAsPick() {
-  const key = list => JSON.stringify(list.map(s => s.on ? s : { id: s.id, on: false }));
-  return key(steps) === key(PICK);
-}
+// Switched-off rules do nothing, so neither their settings nor their places count.
+const enabled = list => list.filter(s => s.on);
+const sameAsPick = () => JSON.stringify(enabled(steps)) === JSON.stringify(enabled(PICK));
 
 function drawPick() {
   $("pick-list").innerHTML = PICK.map((s, i) => s.on ? `<li><span class="n">${i + 1}</span>${esc(short(s))}</li>` : "").join("");
@@ -477,8 +488,7 @@ function control(step, i) {
 function drawRules() {
   const problems = placement(steps);
   $("rules").innerHTML = steps.map((s, i) => {
-    const pickAt = PICK.findIndex(p => p.id === s.id);
-    const differs = pickAt !== i || JSON.stringify(s) !== JSON.stringify(PICK[pickAt]);
+    const differs = s.on && JSON.stringify(s) !== JSON.stringify(enabled(PICK)[enabled(steps).indexOf(s)]);
     const toggle = s.id === "pool" ? "" : `<input type="checkbox" data-i="${i}" data-k="on"${s.on ? " checked" : ""}>`;
     const settings = control(s, i);
     return `<div class="card${s.on ? "" : " off"}${s.id === "pool" ? " pool" : ""}${differs ? " differs" : ""}" data-i="${i}">
@@ -505,7 +515,7 @@ function rulesChanged() {
 
 $("rules").addEventListener("change", e => {
   const { i, k } = e.target.dataset;
-  steps[i][k] = k === "on" ? e.target.checked : k === "min" ? Math.max(1, +e.target.value || 1) : e.target.value;
+  steps[i][k] = k === "on" ? e.target.checked : k === "min" ? Math.min(50, Math.max(1, Math.round(+e.target.value) || 1)) : e.target.value;
   rulesChanged();
 });
 
@@ -519,20 +529,23 @@ $("rules").addEventListener("pointerdown", e => {
   dropAt = null;
   e.target.setPointerCapture(e.pointerId);
 });
+const slotAt = y => [...$("rules").children].filter(card => { const box = card.getBoundingClientRect(); return box.top + box.height / 2 < y; }).length;
 $("rules").addEventListener("pointermove", e => {
   if (dragFrom === null) return;
   const cards = [...$("rules").children];
-  dropAt = cards.filter(card => { const box = card.getBoundingClientRect(); return box.top + box.height / 2 < e.clientY; }).length;
+  dropAt = slotAt(e.clientY);
   clearDropMarks();
   cards[dragFrom].classList.add("dragging");
   if (dropAt < cards.length) cards[dropAt].classList.add("drop-above"); else cards[cards.length - 1].classList.add("drop-below");
 });
-$("rules").addEventListener("pointerup", () => {
+// The slot comes from where the pointer lifts, so a quick drag during a slow layout still lands.
+$("rules").addEventListener("pointerup", e => {
   if (dragFrom === null) return;
   const from = dragFrom;
   dragFrom = null;
   clearDropMarks();
-  if (dropAt === null || dropAt === from || dropAt === from + 1) return;
+  dropAt = slotAt(e.clientY);
+  if (dropAt === from || dropAt === from + 1) return;
   const [moved] = steps.splice(from, 1);
   steps.splice(dropAt > from ? dropAt - 1 : dropAt, 0, moved);
   rulesChanged();
@@ -543,7 +556,9 @@ $("restore").onclick = () => { steps = clone(PICK); rulesChanged(); };
 function recompute() {
   result = run(clone(steps));
   rowOf = new Map([...result.hnRows.map(x => [`${x.w}→${x.n}`, x]), ...result.dkRows.map(x => [`${x.r}—${x.dev}`, x])]);
-  pooled = new Set([...result.rafts, ...result.dropped].flatMap(r => [...r.hnLinks, ...r.dkLinks]));
+  // Pooling joins every uncut row of the sources its mode uses.
+  const mode = steps.find(s => s.id === "pool").mode;
+  pooled = new Set([...(mode === "dk_only" ? [] : result.hnRows), ...(mode === "hn_only" ? [] : result.dkRows)].filter(x => !x.cut));
   raftOf = new Map(result.rafts.flatMap(r => [...r.spellings, ...r.devanagari].map(s => [s, r])));
   droppedWhy = new Map(result.dropped.flatMap(r => r.spellings.map(s => [s, r.dropped])));
   drawStats();
@@ -560,6 +575,7 @@ function refilter() {
 
 function go(i) {
   at = Math.max(0, Math.min(order.length - 1, i));
+  $("story").scrollTop = 0;
   drawTangle();
 }
 
@@ -606,10 +622,11 @@ function buildGraph(tangle, applied) {
     const g = svg("g", { class: `node${devanagari ? " devanagari" : ""}` }, $("nodes"));
     const title = svg("title", {}, g);
     const circle = svg("circle", { r }, g);
+    const badge = svg("text", { class: "badge", y: -r - 6 }, g);
     const text = svg("text", { x: r + 4 }, g);
     text.append(name);
     if (hindiUses(name)) svg("tspan", { class: "uses" }, text).textContent = ` ${number(hindiUses(name))}`;
-    return { id: `n:${name}`, name, r, g, title, circle, text };
+    return { id: `n:${name}`, name, r, g, title, circle, text, badge };
   });
   const nodeByName = new Map(nodes.map(n => [n.name, n]));
 
@@ -677,18 +694,32 @@ function place({ place }) {
   }
 }
 
+// A tangle's rafts, largest first, so a raft's colour is the same in every view.
+const raftsIn = tangle => [...new Set(tangle.members.map(s => raftOf.get(s)).filter(Boolean))].sort((a, b) => b.spellings.length - a.spellings.length);
+
+// Why a link is not in the rafts: the step that cut it, the step that took out one of its ends, or pooling leaving it out.
+function fate(link) {
+  const row = rowOf.get(link.key);
+  if (row.cut) return row.cut;
+  const end = [link.from, link.to].find(s => result.removed.has(s) || droppedWhy.has(s));
+  if (end) return result.removed.get(end) || droppedWhy.get(end);
+  return pooled.has(row) ? null : `step ${steps.findIndex(s => s.id === "pool") + 1} · not pooled`;
+}
+
 // Only colours, dashes and label text follow the rules; positions never move.
 function style() {
-  const rafts = [...new Set(graph.tangle.members.map(s => raftOf.get(s)).filter(Boolean))].sort((a, b) => b.spellings.length - a.spellings.length);
+  const rafts = raftsIn(graph.tangle);
   const colour = raft => raft ? `r${rafts.indexOf(raft) % RAFT_COLOURS}` : "grey";
   for (const n of graph.nodes) {
     const raft = raftOf.get(n.name);
     n.g.classList.toggle("out", !raft);
     n.circle.style[n.g.classList.contains("devanagari") ? "stroke" : "fill"] = `var(--${colour(raft)})`;
     n.title.textContent = [n.name, result.removed.get(n.name) || droppedWhy.get(n.name)].filter(Boolean).join("\n");
+    // Colours repeat past twelve rafts, so each raft's main spelling then carries its number.
+    n.badge.textContent = rafts.length > RAFT_COLOURS && raft && raft.spellings[0] === n.name ? `#${rafts.indexOf(raft) + 1}` : "";
   }
   for (const e of graph.edges) {
-    const kept = label => pooled.has(rowOf.get(label.link.key));
+    const kept = label => !fate(label.link);
     const raft = raftOf.get(e.a) || raftOf.get(e.b);
     const anyKept = e.directions.some(kept);
     e.line.setAttribute("class", `edge${anyKept ? "" : " dropped"}`);
@@ -698,12 +729,12 @@ function style() {
     e.line.setAttribute("marker-start", marker(e.ba));
     for (const label of e.directions) {
       const { link } = label, row = rowOf.get(link.key);
-      const step = !kept(label) && row.cut ? ` · ${row.cut.split(":")[0]}` : "";
+      const why = fate(link), step = why ? ` · ${why.split(":")[0]}` : "";
       label.text.textContent = (link.source === "hn"
-        ? `${link.count} · ${percent(row.share ?? link.count / hnAnnotations.get(link.from))}`
+        ? `${link.count} · ${percent(row.share ?? link.count / E.hinglishnorm.written[link.from])}`
         : `${link.count} annotator${link.count > 1 ? "s" : ""}`) + step;
       label.g.setAttribute("class", `elabel${kept(label) ? "" : " dropped"}`);
-      label.title.textContent = `${link.key}\n${kept(label) ? "kept" : row.cut || "not pooled"}`;
+      label.title.textContent = `${link.key}\n${why || "kept"}`;
     }
   }
   const out = graph.tangle.spellings.filter(s => !raftOf.has(s)).length;
@@ -742,7 +773,7 @@ function drawTangle() {
 $("fit").onclick = () => graph && fit();
 $("rules-toggle").onclick = () => document.body.classList.toggle("rules-open");
 $("search-toggle").onclick = () => { $("search").classList.toggle("open"); $("search").focus(); };
-$("view").onchange = () => drawTangle();
+$("view").onchange = () => { $("story").scrollTop = 0; drawTangle(); };
 $("graph").addEventListener("wheel", e => {
   e.preventDefault();
   const box = $("graph").getBoundingClientRect(), zoom = Math.exp(e.deltaY * .0015);
@@ -798,13 +829,13 @@ function buildStory(tangle, { place }) {
   const poolStep = steps.findIndex(s => s.id === "pool") + 1;
   const stageSteps = [0, ...steps.map((s, i) => s.on && !result.problems[i] ? i + 1 : 0).filter(Boolean), steps.length + 1];
   const index = new Map(tangle.members.map((id, i) => [id, i]));
-  const rafts = [...new Set(tangle.members.map(s => raftOf.get(s)).filter(Boolean))].sort((a, b) => b.spellings.length - a.spellings.length);
+  const rafts = raftsIn(tangle);
   const nodes = tangle.members.map(id => [id]);
 
   const edges = [], pairs = new Map();
   for (const link of tangle.links) {
     const row = rowOf.get(link.key);
-    const share = link.source === "hn" ? row.share ?? link.count / hnAnnotations.get(link.from) : row.share;
+    const share = link.source === "hn" ? row.share ?? link.count / E.hinglishnorm.written[link.from] : row.share;
     if (link.source === "dk") { edges.push({ source: "dk", a: index.get(link.from), b: index.get(link.to), ab: [link.count, share], rows: { ab: row } }); continue; }
     const [x, y] = [link.from, link.to].sort(), key = `${x}\u0001${y}`;
     if (!pairs.has(key)) { pairs.set(key, { source: "hn", a: index.get(x), b: index.get(y), rows: {} }); edges.push(pairs.get(key)); }
@@ -816,6 +847,11 @@ function buildStory(tangle, { place }) {
   const outAt = new Map();  // spelling -> [step, look]: English taken out, or a single dropped
   for (const [s, why] of result.removed) if (index.has(s)) outAt.set(s, [stepNumber(why), "english"]);
   for (const raft of result.dropped) for (const s of [...raft.spellings, ...raft.devanagari]) if (index.has(s)) outAt.set(s, [stepNumber(raft.dropped), "dropped"]);
+  // A Devanagari word whose romanizations are all taken out goes with the last of them.
+  for (const word of tangle.members.filter(s => isDevanagari(s) && !outAt.has(s))) {
+    const romans = tangle.links.filter(l => l.to === word && pooled.has(rowOf.get(l.key))).map(l => l.from);
+    if (romans.length && romans.every(r => outAt.has(r))) outAt.set(word, [Math.max(...romans.map(r => outAt.get(r)[0])), "dropped"]);
+  }
 
   const homes = tangle.members.map(id => place.get(`n:${id}`));
   const [minX, minY] = [0, 1].map(axis => Math.min(...homes.map(p => p[axis])));
@@ -835,7 +871,9 @@ function buildStory(tangle, { place }) {
       const raft = raftOf.get(id), out = outAt.get(id);
       // After pooling each spelling leans a little toward the rest of its raft.
       const pull = n >= poolStep && raft ? .15 : 0, [cx, cy] = raft ? centreOf.get(raft) : home[i];
-      const state = out && n > out[0] ? "gone" : out && n === out[0] ? out[1] : touched.has(i) ? "live" : "loose";
+      // The last card is the Applied view: only what ended in a raft stays.
+      const state = out && n > out[0] ? "gone" : out && n === out[0] ? out[1]
+        : s === stageSteps.length - 1 && !raft ? "gone" : touched.has(i) ? "live" : "loose";
       const share = s === stageSteps.length - 1 && raft ? raft.share.get(id) || 0 : 0;
       return [state, tangle.produced.get(id) || 0, share, [mix(home[i][0], cx, pull), mix(home[i][1], cy, pull)]];
     });
@@ -911,14 +949,15 @@ function edgeTarget(i, s) {
   const now = story.stages[s];
   const ends = [now.nodes[edge.a][0], now.nodes[edge.b][0]];
   const ruleLive = liveDirections(edge, now.edges[i]);
-  // An edge to a spelling that has left the picture goes with it.
-  const live = ends.includes("gone") ? { ab: false, ba: false } : ruleLive;
-  const faded = ends.some(state => state === "dropped" || state === "english");
-  return { line: live.ab || live.ba ? (faded ? .3 : 1) : 0, ab: live.ab ? 1 : 0, ba: live.ba ? 1 : 0, live, ruleLive };
+  // An edge to a spelling leaving the picture goes with it, on the same card.
+  const live = ends.some(state => ["gone", "english", "dropped"].includes(state)) ? { ab: false, ba: false } : ruleLive;
+  return { line: live.ab || live.ba ? 1 : 0, ab: live.ab ? 1 : 0, ba: live.ba ? 1 : 0, live, ruleLive };
 }
 
 function render(data) {
   story = data;
+  // The cards' spacing must be right before the scroll position is read.
+  document.body.style.setProperty("--story-height", `${$("story").clientHeight}px`);
   for (const id of ["s-edges", "s-nodes", "s-labels"]) $(id).replaceChildren();
   story.nodeEls = story.nodes.map(([id]) => {
     const g = svg("g", { class: `node${isDevanagari(id) ? " devanagari" : ""}` }, $("s-nodes"));
@@ -1096,6 +1135,7 @@ function stageFromScroll() {
 
 $("story").addEventListener("scroll", () => story && setStage(stageFromScroll()), { passive: true });
 new ResizeObserver(() => {
+  if (!$("story").clientHeight) return;
   document.body.style.setProperty("--story-height", `${$("story").clientHeight}px`);
   if (story) draw();
 }).observe($("story"));
