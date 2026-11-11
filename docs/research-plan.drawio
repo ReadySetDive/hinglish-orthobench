@@ -1,0 +1,209 @@
+<mxfile host="65bd71144e">
+    <diagram name="Page-1" id="KQKORrL_N54THhfJyaUU">
+        <mxGraphModel dx="2522" dy="819" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-33" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.25;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="Bvku_4-CW5jRkRE8Q29n-61">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="-210" y="680" as="sourcePoint"/>
+                        <mxPoint x="-120" y="720.0000000000002" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-58" connectable="0" parent="Bvku_4-CW5jRkRE8Q29n-33" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="&lt;div&gt;&lt;span style=&quot;background-color: light-dark(#ffffff, var(--ge-dark-color, #121212)); &quot;&gt;cosine sim of &lt;br&gt;hidden states&lt;/span&gt;&lt;/div&gt;" vertex="1">
+                    <mxGeometry relative="1" x="-0.5449" y="-5" as="geometry">
+                        <mxPoint x="-80" y="83" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-13" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;fillColor=#60a917;strokeColor=#2D7600;" target="Bvku_4-CW5jRkRE8Q29n-11">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-42" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fillColor=#60a917;strokeColor=#2D7600;" target="Bvku_4-CW5jRkRE8Q29n-17">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-68" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;fillColor=#008a00;strokeColor=#005700;" target="Bvku_4-CW5jRkRE8Q29n-67">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-100" connectable="0" parent="Bvku_4-CW5jRkRE8Q29n-68" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="A Confident Learning &lt;br&gt;trained model" vertex="1">
+                    <mxGeometry relative="1" x="-0.5579" y="-5" as="geometry">
+                        <mxPoint x="12" y="65" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-5" parent="1" style="whiteSpace=wrap;html=1;fillColor=#008a00;strokeColor=#005700;" value="Clean train data using confident learning. Possibly some complimentary method too&amp;nbsp;" vertex="1">
+                    <mxGeometry height="60" width="160" x="290" y="310" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-10" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fillColor=#60a917;strokeColor=#2D7600;" target="Bvku_4-CW5jRkRE8Q29n-5">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-6" parent="1" style="whiteSpace=wrap;html=1;fillColor=#008a00;strokeColor=#005700;" value="refine training recipe per-model (drop HingBERT) with best `train` set we have" vertex="1">
+                    <mxGeometry height="60" width="120" x="310" y="160" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-14" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fillColor=#60a917;strokeColor=#2D7600;" target="Bvku_4-CW5jRkRE8Q29n-6">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-11" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#008a00;strokeColor=#005700;" value="repeat until it stops helping" vertex="1">
+                    <mxGeometry height="100" width="100" x="210" y="211" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-102" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="Bvku_4-CW5jRkRE8Q29n-37">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-103" connectable="0" parent="Bvku_4-CW5jRkRE8Q29n-102" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="Max Possible&amp;nbsp;&lt;div&gt;&lt;span style=&quot;background-color: light-dark(#ffffff, var(--ge-dark-color, #121212)); &quot;&gt;F1 Score&lt;/span&gt;&lt;/div&gt;" vertex="1">
+                    <mxGeometry relative="1" x="0.0399" y="-2" as="geometry">
+                        <mxPoint x="-22" y="2" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-15" parent="1" style="whiteSpace=wrap;html=1;fillColor=#e51400;strokeColor=#B20000;fontColor=light-dark(#000000,#000000);" value="Use 5 Hinglish-capable team members to validate data set. (approx 400 labels each, overlapping, ~1 hour pp)&amp;nbsp;&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;We will learn&amp;nbsp;using&amp;nbsp;Dawid-Skene/MACE or similar:&lt;/div&gt;&lt;div&gt;a) gold label error rate&amp;nbsp;&lt;/div&gt;&lt;div&gt;b)&amp;nbsp;max possible test score&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="110" width="320" x="620" y="460" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-84" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-17" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="Bvku_4-CW5jRkRE8Q29n-83">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-17" parent="1" style="whiteSpace=wrap;html=1;" value="Heavy sweep of human attested and rule-based noise ranges" vertex="1">
+                    <mxGeometry height="60" width="160" x="290" y="410" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-31" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-18" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" target="Bvku_4-CW5jRkRE8Q29n-2">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-47" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-18" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="Bvku_4-CW5jRkRE8Q29n-17">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-18" parent="1" style="whiteSpace=wrap;html=1;fillColor=#008a00;strokeColor=#005700;" value="Develop method to push human denorm further. We only get like 6% substitution as it is." vertex="1">
+                    <mxGeometry height="60" width="190" x="-110" y="360" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-34" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-25" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" target="Bvku_4-CW5jRkRE8Q29n-61">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="-60" y="750.0000000000002" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-25" parent="1" style="whiteSpace=wrap;html=1;" value="make tables of correct -&amp;gt; incorrect &amp;amp; incorrect -&amp;gt; correct flips with each model" vertex="1">
+                    <mxGeometry height="80" width="120" x="10" y="630" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-37" parent="1" style="whiteSpace=wrap;html=1;" value="Interpret result against max possible score" vertex="1">
+                    <mxGeometry height="60" width="120" x="480" y="610" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-53" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-37" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="Bvku_4-CW5jRkRE8Q29n-98">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-56" connectable="0" parent="Bvku_4-CW5jRkRE8Q29n-53" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="How we did relative to&amp;nbsp;&lt;div&gt;the best POSSIBLE score&lt;/div&gt;" vertex="1">
+                    <mxGeometry relative="1" x="-0.172" y="3" as="geometry">
+                        <mxPoint x="-3" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-54" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.595;entryY=0.037;entryDx=0;entryDy=0;entryPerimeter=0;" target="Bvku_4-CW5jRkRE8Q29n-96">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="850" y="680" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-55" connectable="0" parent="Bvku_4-CW5jRkRE8Q29n-54" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="&quot;Our data&lt;div&gt;sucked this bad&quot;&lt;/div&gt;" vertex="1">
+                    <mxGeometry relative="1" x="0.7965" y="-4" as="geometry">
+                        <mxPoint y="-122" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-61" parent="1" style="whiteSpace=wrap;html=1;" value="Do a regression:&lt;br&gt;&lt;font&gt;&lt;span style=&quot;text-wrap-mode: nowrap; background-color: rgb(255, 255, 255);&quot;&gt;does internal movement predict flips,&lt;/span&gt;&lt;br style=&quot;text-wrap-mode: nowrap;&quot;&gt;&lt;span style=&quot;text-wrap-mode: nowrap; background-color: rgb(255, 255, 255);&quot;&gt;beyond edit distance?&lt;/span&gt;&lt;br style=&quot;text-wrap-mode: nowrap;&quot;&gt;&lt;span style=&quot;text-wrap-mode: nowrap; background-color: rgb(255, 255, 255);&quot;&gt;Then activation patching to show&amp;nbsp;&lt;/span&gt;&lt;/font&gt;&lt;div&gt;&lt;font&gt;&lt;span style=&quot;text-wrap-mode: nowrap; background-color: rgb(255, 255, 255);&quot;&gt;causal realtionship&lt;/span&gt;&lt;span style=&quot;text-wrap-mode: nowrap; background-color: rgb(255, 255, 255);&quot;&gt;. &lt;br&gt;More work but more wow.&amp;nbsp;&lt;/span&gt;&lt;span style=&quot;background-color: transparent; &quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;/font&gt;&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="90" width="210" x="-240" y="830" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-65" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-61" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="Bvku_4-CW5jRkRE8Q29n-120">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="279.57000000000016" y="1091.7200000000003" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-69" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-67" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" target="Bvku_4-CW5jRkRE8Q29n-37">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-70" connectable="0" parent="Bvku_4-CW5jRkRE8Q29n-69" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="&lt;span style=&quot;color: rgba(0, 0, 0, 0); font-family: monospace; font-size: 0px; text-align: start; background-color: rgb(251, 251, 251);&quot;&gt;%3CmxGraphModel%3E%3Croot%3E%3CmxCell%20id%3D%220%22%2F%3E%3CmxCell%20id%3D%221%22%20parent%3D%220%22%2F%3E%3CmxCell%20id%3D%222%22%20value%3D%22%26quot%3BThis%20is%20us%20beating%20the%20top%20%26lt%3Bbr%26gt%3BHinglish%20model%20we%20could%20find%26quot%3B%22%20style%3D%22edgeLabel%3Bhtml%3D1%3Balign%3Dcenter%3BverticalAlign%3Dmiddle%3Bresizable%3D0%3Bpoints%3D%5B%5D%3B%22%20vertex%3D%221%22%20connectable%3D%220%22%20parent%3D%221%22%3E%3CmxGeometry%20x%3D%22408.5%22%20y%3D%22886.6666666666665%22%20as%3D%22geometry%22%2F%3E%3C%2FmxCell%3E%3C%2Froot%3E%3C%2FmxGraphModel%3E&lt;/span&gt;" vertex="1">
+                    <mxGeometry relative="1" x="-0.1358" y="-3" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-67" parent="1" style="whiteSpace=wrap;html=1;fillColor=#008a00;strokeColor=#005700;" value="Run eval on `test`" vertex="1">
+                    <mxGeometry height="60" width="120" x="450" y="500" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-81" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-76" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="Bvku_4-CW5jRkRE8Q29n-83">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="85" y="640" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-82" connectable="0" parent="Bvku_4-CW5jRkRE8Q29n-81" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="Natural spelling&amp;nbsp;&lt;br&gt;&lt;span style=&quot;background-color: light-dark(#ffffff, var(--ge-dark-color, #121212)); &quot;&gt;variation rate&lt;/span&gt;" vertex="1">
+                    <mxGeometry relative="1" x="-0.1911" y="-1" as="geometry">
+                        <mxPoint x="1" y="2" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-76" parent="1" style="whiteSpace=wrap;html=1;fillColor=#008a00;fontColor=#ffffff;strokeColor=#005700;textShadow=1;" value="Fully normalize all sentimix to most common spellings for each word. Determine average edit distance to determine &quot;normal&quot; noise rate." vertex="1">
+                    <mxGeometry height="100" width="150" x="185" y="630" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-83" parent="1" style="whiteSpace=wrap;html=1;" value="create dose-response curve for natural and rule-based, with an &quot;actually normal&quot; amount flagged" vertex="1">
+                    <mxGeometry height="60" width="140" x="190" y="800" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-95" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#f8cecc;strokeColor=#b85450;" value="&lt;span style=&quot;font-size: 11px; text-wrap-mode: nowrap;&quot;&gt;Is rule-based noise realistic?&lt;br&gt;&amp;nbsp; &amp;nbsp;-&amp;nbsp; Does it track against natural?&lt;br&gt;-&amp;nbsp; How about specifically&lt;br&gt;at normal ranges?&lt;/span&gt;" vertex="1">
+                    <mxGeometry height="60" width="220" x="210" y="960" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-96" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#f8cecc;strokeColor=#b85450;" value="&lt;span style=&quot;font-size: 11px; text-wrap-mode: nowrap;&quot;&gt;Does our data suck?&lt;/span&gt;" vertex="1">
+                    <mxGeometry height="60" width="220" x="650" y="960" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-98" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#f8cecc;strokeColor=#b85450;" value="&lt;span style=&quot;font-size: 11px; text-wrap-mode: nowrap;&quot;&gt;How well can we score&amp;nbsp;&lt;/span&gt;&lt;div&gt;&lt;span style=&quot;font-size: 11px; text-wrap-mode: nowrap;&quot;&gt;on SentiMix test?&lt;/span&gt;&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="60" width="220" x="430" y="960" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-99" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#f8cecc;strokeColor=#b85450;" value="&lt;span style=&quot;font-size: 11px; text-wrap-mode: nowrap;&quot;&gt;Is rule-based noise&amp;nbsp;&lt;/span&gt;&lt;div&gt;&lt;span&gt;&lt;span style=&quot;font-size: 11px; text-wrap-mode: nowrap;&quot;&gt;over-applied in&amp;nbsp;&lt;/span&gt;&lt;span style=&quot;font-size: 11px; text-wrap-mode: nowrap;&quot;&gt;current literature?&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="60" width="220" x="-10" y="960" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-129" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-107" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="Bvku_4-CW5jRkRE8Q29n-15">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-137" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-107" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;fillColor=#008a00;strokeColor=#005700;" target="Bvku_4-CW5jRkRE8Q29n-76">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-107" parent="1" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="SentiMix" vertex="1">
+                    <mxGeometry height="80" width="120" x="310" y="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-109" parent="1" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="HinglishNorm" vertex="1">
+                    <mxGeometry height="80" width="120" x="-700" y="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-114" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-113" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="Bvku_4-CW5jRkRE8Q29n-99">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-113" parent="1" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="Other papers" vertex="1">
+                    <mxGeometry height="80" width="120" x="40" y="840" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-116" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-83" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.874;entryY=0.011;entryDx=0;entryDy=0;entryPerimeter=0;" target="Bvku_4-CW5jRkRE8Q29n-99">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-117" connectable="0" parent="Bvku_4-CW5jRkRE8Q29n-116" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="a realistic &lt;br&gt;noise &lt;br&gt;level" vertex="1">
+                    <mxGeometry relative="1" x="0.1672" y="1" as="geometry">
+                        <mxPoint x="32" y="-11" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-118" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-83" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.43;entryY=0.026;entryDx=0;entryDy=0;entryPerimeter=0;" target="Bvku_4-CW5jRkRE8Q29n-95">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-119" connectable="0" parent="Bvku_4-CW5jRkRE8Q29n-118" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="a head-head&amp;nbsp;&lt;div&gt;comparison&lt;/div&gt;" vertex="1">
+                    <mxGeometry relative="1" x="-0.1807" y="1" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-120" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#f8cecc;strokeColor=#b85450;" value="&lt;span style=&quot;font-size: 11px; text-wrap-mode: nowrap;&quot;&gt;Why are models robust to real spelling?&amp;nbsp;&lt;/span&gt;&lt;div&gt;&lt;span style=&quot;font-size: 11px; text-wrap-mode: nowrap;&quot;&gt;Does Hinglish pretraining&amp;nbsp;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;font-size: 11px; text-wrap-mode: nowrap;&quot;&gt;teach an internal normalizer?&lt;/span&gt;&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="60" width="250" x="-260" y="960" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-121" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-17" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" target="Bvku_4-CW5jRkRE8Q29n-25" value="">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="290" y="505" as="sourcePoint"/>
+                        <mxPoint x="70" y="630" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-122" connectable="0" parent="Bvku_4-CW5jRkRE8Q29n-121" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="raw model-labeled&lt;div&gt;&lt;span style=&quot;background-color: light-dark(#ffffff, var(--ge-dark-color, #121212)); &quot;&gt;records&lt;/span&gt;&lt;/div&gt;" vertex="1">
+                    <mxGeometry relative="1" x="-0.5808" y="-2" as="geometry">
+                        <mxPoint x="-113" y="97" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="&lt;br&gt;&lt;span style=&quot;font-family: Helvetica; font-size: 12px; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: center; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; white-space: normal; background-color: rgb(251, 251, 251); text-decoration-thickness: initial; text-decoration-style: initial; text-decoration-color: initial; display: inline !important; float: none;&quot;&gt;probe activations to see internal representational difference before and after substitution, before and after hinglish pretrain. Take cosine sim of hidden states&lt;/span&gt;&lt;div&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="90" width="240" x="-225" y="505" as="geometry"/>
+                </mxCell>
+                <mxCell id="Bvku_4-CW5jRkRE8Q29n-138" edge="1" parent="1" source="Bvku_4-CW5jRkRE8Q29n-107" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.496;entryY=-0.003;entryDx=0;entryDy=0;entryPerimeter=0;fillColor=#60a917;strokeColor=#2D7600;" target="Bvku_4-CW5jRkRE8Q29n-6">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="eNOloEqHLjSXgaOYn9BL-2" parent="1" style="shape=image;verticalLabelPosition=bottom;labelBackgroundColor=default;verticalAlign=top;aspect=fixed;imageAspect=0;image=data:image/png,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;" value="" vertex="1">
+                    <mxGeometry height="80" width="348.27" x="1190" y="620" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

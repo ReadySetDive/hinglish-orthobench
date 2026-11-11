@@ -1,7 +1,7 @@
 """The published datasets, read straight with the minimum corrections. @matt.
 Downloads into data/raw/ on first use (SentiMix from the Hugging Face re-upload of the original CoNLL files,
-hinglishNorm from its GitHub repo, about 11 MB; HingCorpus from the team's Hub mirror, 2.5 GB, only pulled when
-something asks for it). The fallback data/__init__.py uses
+hinglishNorm from its GitHub repo, about 11 MB; HingCorpus from the team's Hub mirror, 2.5 GB, and Dakshina's Hindi
+lexicons from Google's release, only pulled when something asks for them). The fallback data/__init__.py uses
 until data.loaders is implemented; also importable from data.loaders as a starting point."""
 
 import ast
@@ -17,9 +17,11 @@ RAW = Path(__file__).resolve().parent / "raw"
 _SM = {"train": "train_14k_split_conll.txt", "dev": "dev_3k_split_conll.txt", "test": "Hindi_test_unalbelled_conll_updated.txt"}
 _HN = {"all": "hinglishNorm.json", "train": "hinglishNorm_trainSet.json", "test": "hinglishNorm_testSet.json"}
 _HC = {"train": "R11_final_data/concatenated_train_final_shuffled.txt", "validation": "R11_final_data/concatenated_validation.txt"}
+_DK = "dakshina_dataset_v1.0/hi/lexicons/hi.translit.sampled.{}.tsv"
 _URL = {"sentimix": "https://huggingface.co/datasets/RTT1/SentiMix/resolve/main/",
         "hinglishnorm": "https://raw.githubusercontent.com/piyushmakhija5/hinglishNorm/master/dataset/",
-        "hingcorpus": "https://huggingface.co/datasets/hinglish-orthobench/HingCorpus/resolve/main/"}
+        "hingcorpus": "https://huggingface.co/datasets/hinglish-orthobench/HingCorpus/resolve/main/",
+        "dakshina": "https://storage.googleapis.com/gresearch/dakshina/"}
 
 
 def _file(dataset: str, name: str) -> Path:
@@ -58,6 +60,27 @@ def load_hinglishnorm_raw(split: str = "all") -> list[Row]:
     for r in rows:
         if isinstance(r["tags"], str):
             r["tags"] = ast.literal_eval(r["tags"])
+    return rows
+
+
+def load_dakshina_lexicon() -> list[tuple[str, str, int]]:
+    """Dakshina's Hindi lexicon, all splits: (Devanagari word, romanization, annotators). Pulled from the 2 GB tarball
+    on first use; only the lexicons are kept."""
+    splits = ("train", "dev", "test")
+    paths = [RAW / "dakshina" / _DK.format(split).rsplit("/", 1)[1] for split in splits]
+    if not all(path.exists() for path in paths):
+        tarball = _file("dakshina", "dakshina_dataset_v1.0.tar")
+        with tarfile.open(tarball) as tar:
+            for split, path in zip(splits, paths):
+                lexicon = tar.extractfile(_DK.format(split))
+                assert lexicon
+                path.write_bytes(lexicon.read())
+        tarball.unlink()
+    rows = []
+    for path in paths:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            devanagari, roman, annotators = line.split("\t")
+            rows.append((devanagari, roman, int(annotators)))
     return rows
 
 
