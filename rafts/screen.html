@@ -786,7 +786,6 @@ let story = null;
 let stage = -1;
 let shown = [];  // per node {x, y, r, o, w}: what is drawn right now
 let shownEdges = [];  // per edge {line, ab, ba} opacities
-let fromDakshina = [];  // per node: first shown when Dakshina joins
 let frame = 0;
 const clamp = x => Math.min(1, Math.max(0, x));
 const ease = x => x < .5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
@@ -817,7 +816,6 @@ function buildStory(tangle, { place }) {
   const outAt = new Map();  // spelling -> [step, look]: English taken out, or a single dropped
   for (const [s, why] of result.removed) if (index.has(s)) outAt.set(s, [stepNumber(why), "english"]);
   for (const raft of result.dropped) for (const s of [...raft.spellings, ...raft.devanagari]) if (index.has(s)) outAt.set(s, [stepNumber(raft.dropped), "dropped"]);
-  const hnSpellings = new Set(tangle.links.filter(l => l.source === "hn").flatMap(l => [l.from, l.to]));
 
   const homes = tangle.members.map(id => place.get(`n:${id}`));
   const [minX, minY] = [0, 1].map(axis => Math.min(...homes.map(p => p[axis])));
@@ -829,7 +827,7 @@ function buildStory(tangle, { place }) {
 
   const stages = stageSteps.map((n, s) => {
     const edgeStates = edges.map(edge => edge.source === "dk"
-      ? (n < poolStep ? "hidden" : pooled.has(edge.rows.ab) ? "linked" : "dkcut")
+      ? (cutAt(edge.rows.ab) > n ? "linked" : "dkcut")
       : (["ab", "ba"].filter(d => edge.rows[d] && cutAt(edge.rows[d]) > n).join("") || "none").replace("abba", "both"));
     const touched = new Set();
     edges.forEach((edge, i) => { const live = liveDirections(edge, edgeStates[i]); if (live.ab || live.ba) touched.add(edge.a).add(edge.b); });
@@ -837,8 +835,7 @@ function buildStory(tangle, { place }) {
       const raft = raftOf.get(id), out = outAt.get(id);
       // After pooling each spelling leans a little toward the rest of its raft.
       const pull = n >= poolStep && raft ? .15 : 0, [cx, cy] = raft ? centreOf.get(raft) : home[i];
-      const state = !hnSpellings.has(id) && n < poolStep ? "hidden"
-        : out && n > out[0] ? "gone" : out && n === out[0] ? out[1] : touched.has(i) ? "live" : "loose";
+      const state = out && n > out[0] ? "gone" : out && n === out[0] ? out[1] : touched.has(i) ? "live" : "loose";
       const share = s === stageSteps.length - 1 && raft ? raft.share.get(id) || 0 : 0;
       return [state, tangle.produced.get(id) || 0, share, [mix(home[i][0], cx, pull), mix(home[i][1], cy, pull)]];
     });
@@ -915,7 +912,7 @@ function edgeTarget(i, s) {
   const ends = [now.nodes[edge.a][0], now.nodes[edge.b][0]];
   const ruleLive = liveDirections(edge, now.edges[i]);
   // An edge to a spelling that has left the picture goes with it.
-  const live = ends.some(state => state === "gone" || state === "hidden") ? { ab: false, ba: false } : ruleLive;
+  const live = ends.includes("gone") ? { ab: false, ba: false } : ruleLive;
   const faded = ends.some(state => state === "dropped" || state === "english");
   return { line: live.ab || live.ba ? (faded ? .3 : 1) : 0, ab: live.ab ? 1 : 0, ba: live.ba ? 1 : 0, live, ruleLive };
 }
@@ -943,7 +940,6 @@ function render(data) {
       story.edgeEls[i][direction].textContent = edge.source === "hn" ? `${number(count)} · ${percent(share)}` : `${count} annotator${count > 1 ? "s" : ""}`;
     }
   });
-  fromDakshina = story.stages[0].nodes.map(([state]) => state === "hidden");
   $("cards").innerHTML = story.cards.map(([title, line], s) => `<article class="story-card" data-stage="${s}"><h2>${esc(title)}</h2><p>${esc(line)}</p></article>`).join("");
   const target = Math.max(0, stageFromScroll());
   stage = -1;
@@ -957,15 +953,13 @@ function setStage(next) {
 }
 
 // One tween per stage change: what is cut flashes red and fades, spellings nudge and resize, then arrivals fade in.
-// Dakshina's arrival is slower: its spellings slide in from the right edge and their links draw in once they land.
 // A change arriving mid-tween starts from what is on screen, so tweens never stack.
 function animateTo(next) {
-  const previous = stage, pool = story.poolStage;
+  const previous = stage;
   stage = next;
   for (const card of $("cards").children) card.classList.toggle("current", +card.dataset.stage === stage);
-  const crossing = previous >= 0 && Math.min(previous, next) < pool && Math.max(previous, next) >= pool;
   // The motion is the point of the view, so it plays even when the system asks for reduced motion.
-  const phases = crossing ? (next >= pool ? DAKSHINA_IN : DAKSHINA_OUT) : PHASES;
+  const phases = PHASES;
   const nodeFrom = shown.map(n => ({ ...n }));
   const edgeFrom = shownEdges.map(e => ({ ...e }));
   const nodeTo = story.nodes.map((_, i) => nodeTarget(i, next));
@@ -974,9 +968,6 @@ function animateTo(next) {
 
   nodeTo.forEach((to, i) => {
     const from = nodeFrom[i];
-    to.arriving = crossing && fromDakshina[i] && from.o === 0 && to.o > 0;
-    to.leaving = crossing && fromDakshina[i] && to.state === "hidden" && from.o > 0;
-    if (to.arriving) Object.assign(from, { x: to.x, y: to.y, r: to.r, w: to.w });
     // A spelling leaving keeps its place; one coming back starts from its place.
     if (to.o === 0) Object.assign(to, { x: from.x, y: from.y });
     if (from.o === 0) Object.assign(from, { x: to.x, y: to.y, w: to.w });
@@ -989,12 +980,9 @@ function animateTo(next) {
   });
   story.edges.forEach((edge, i) => {
     const to = edgeTo[i];
-    const state = story.stages[next].edges[i];
-    // Cut by this step's rule, in either scroll direction: red while it fades. Dakshina's failed pairings flash once
-    // after its spellings land.
+    // Cut by this step's rule, in either scroll direction: red while it fades.
     const wasLive = before ? before[i].ruleLive : { ab: false, ba: false };
-    to.failedPairing = state === "dkcut" && next >= pool && crossing;
-    to.cutting = { ab: wasLive.ab && !to.ruleLive.ab || to.failedPairing, ba: wasLive.ba && !to.ruleLive.ba };
+    to.cutting = { ab: wasLive.ab && !to.ruleLive.ab, ba: wasLive.ba && !to.ruleLive.ba };
     const element = story.edgeEls[i];
     const cuttingAll = !to.line && (to.cutting.ab || to.cutting.ba);
     element.line.setAttribute("class", `edge ${edge.source}${cuttingAll ? " cutting" : ""}`);
@@ -1023,35 +1011,21 @@ function animateTo(next) {
 
 // Windows of each tween's progress for each kind of change.
 const PHASES = { duration: 850, out: [0, .45], cut: [.15, .45], remove: [.3, .9], move: [.2, .8], in: [.5, 1] };
-const DAKSHINA_IN = { ...PHASES, duration: 1500, out: [0, .3], cut: [.05, .3], slide: [.05, .7], appear: [0, .1], in: [.72, .95], flash: [.75, .88, 1] };
-const DAKSHINA_OUT = { ...PHASES, duration: 1500, out: [0, .2], cut: [0, .2], slide: [.2, .9], disappear: [.85, 1], in: [.8, 1] };
 const phase = (progress, [from, to]) => to === from ? 1 : ease(clamp((progress - from) / (to - from)));
 
 function step(progress, phases, nodeFrom, nodeTo, edgeFrom, edgeTo) {
   const move = phase(progress, phases.move);
   shown = nodeTo.map((to, i) => {
     const from = nodeFrom[i];
-    if (to.arriving) {
-      return { ...to, slide: 1 - phase(progress, phases.slide), o: to.o * phase(progress, phases.appear) };
-    }
-    if (to.leaving) {
-      return { ...from, state: to.state, slide: phase(progress, phases.slide), o: from.o * (1 - phase(progress, phases.disappear)) };
-    }
     const fadeWindow = to.o < from.o ? (to.r === 0 ? phases.remove : phases.out) : phases.in;
     return {
-      ...to, slide: 0,
+      ...to,
       x: mix(from.x, to.x, move), y: mix(from.y, to.y, move), r: mix(from.r, to.r, move), w: mix(from.w, to.w, move),
       o: mix(from.o, to.o, phase(progress, fadeWindow)),
     };
   });
   shownEdges = edgeTo.map((to, i) => {
     const from = edgeFrom[i];
-    if (to.failedPairing) {
-      // Shows up red once the spellings have landed, then fades.
-      const [show, hold, end] = phases.flash;
-      const flash = progress < show ? 0 : progress < hold ? 1 : 1 - phase(progress, [hold, end]);
-      return { line: flash, ab: flash, ba: 0 };
-    }
     const fade = (a, b, cutting) => mix(a, b, phase(progress, b < a ? (cutting ? phases.cut : phases.out) : phases.in));
     return {
       line: fade(from.line, to.line, to.cutting.ab || to.cutting.ba),
@@ -1061,19 +1035,17 @@ function step(progress, phases, nodeFrom, nodeTo, edgeFrom, edgeTo) {
   });
 }
 
-function screen({ x, y, slide }, box) {
+function screen({ x, y }, box) {
   // Room on the right for the rightmost label, which sits right of its node.
   const pad = { left: 30, right: 130, top: 30, bottom: 30 };
   const width = box.width - pad.left - pad.right, height = box.height - pad.top - pad.bottom;
   // One scale for both axes: the layout is in points with labels kept apart at scale 1, so stretching or shrinking an
   // axis on its own would push labels into each other. Capped so a small tangle doesn't balloon.
   const scale = Math.min(width / story.extent.width, height / story.extent.height, 2);
-  const home = {
+  return {
     x: pad.left + (width - story.extent.width * scale) / 2 + x * scale,
     y: pad.top + (height - story.extent.height * scale) / 2 + y * scale,
   };
-  // A Dakshina arrival starts just past the right edge of the graph.
-  return { x: mix(home.x, box.width + 40, slide || 0), y: home.y };
 }
 
 function draw() {
