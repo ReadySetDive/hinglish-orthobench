@@ -79,6 +79,72 @@
   .card .control input { width: 64px; }
   #stats { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
   #stats b { color: var(--fg); }
+
+  /* Story view: the scroll-story artifact's look, scoped to its own svg. */
+  :root { --node: #56687a; --hn: #c06400; --dk: #0d7f8f; }
+  @media (prefers-color-scheme: dark) { :root { --node: #9fb2c4; --hn: #f0a03a; --dk: #52c3d3; } }
+  #story { grid-column: 1; grid-row: 3; overflow-y: auto; display: none; grid-template-columns: minmax(0, 1fr) min(340px, 32%);
+           gap: 24px; padding: 0 16px; background: var(--bg); }
+  body.story-mode #story { display: grid; }
+  body.story-mode #graph { visibility: hidden; }
+  body.story-mode #fit { visibility: hidden; }
+  #story-graph-wrap { position: sticky; top: 0; height: var(--story-height, 70vh); }
+  #story-graph { width: 100%; height: 100%; display: block; }
+  #cards { padding-block: calc(var(--story-height, 70vh) * .45) calc(var(--story-height, 70vh) * .5); display: grid;
+           gap: calc(var(--story-height, 70vh) * .75); align-content: start; }
+  .story-card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; font-size: 15px; transition: opacity .3s; }
+  .story-card:not(.current) { opacity: .55; }
+  .story-card h2 { font-size: 14px; margin: 0 0 6px; }
+  .story-card p { margin: 0; color: var(--muted); font-size: 14px; }
+  #story-graph .edge { stroke: var(--hn); stroke-width: 1.6; fill: none; transition: stroke .6s; }
+  #story-graph .edge.dk { stroke: var(--dk); }
+  #story-graph .edge.cutting { stroke: var(--bad); }
+  #story-graph .edge-label { font: 11px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3.5px; stroke-linejoin: round; text-anchor: middle; dominant-baseline: middle; }
+  #story-graph .edge-label.cutting { fill: var(--bad); }
+  #story-graph .arrow-hn { fill: var(--hn); }
+  #story-graph .arrow-dk { fill: var(--dk); }
+  #story-graph .arrow-cut { fill: var(--bad); }
+  #story-graph .node circle { fill: var(--node); stroke: var(--bg); stroke-width: 1.5; transition: fill .6s, stroke .6s; }
+  #story-graph .node.devanagari circle { fill: var(--bg); stroke: var(--dk); stroke-width: 2; }
+  #story-graph .node text { font: 600 13px var(--mono); fill: var(--fg); paint-order: stroke; stroke: var(--bg); stroke-width: 3.5px; stroke-linejoin: round; dominant-baseline: middle; }
+  #story-graph .node.devanagari text { font: 600 15px var(--deva); }
+  #story-graph .node text .weight { font-weight: 400; fill: var(--muted); }
+  #story-graph .node.english circle { fill: var(--bad); }
+  #story-graph .node.english text, #story-graph .node.dropped text { text-decoration: line-through; }
+  #story-graph .node.english text { fill: var(--bad); }
+
+  /* Phones: the graph takes the screen, the rules become a bottom sheet. */
+  #rules-toggle, #pill, #search-toggle { display: none; }
+  #pill { font-size: 12px; border-radius: 10px; padding: 1px 8px; border: 1px solid currentColor; white-space: nowrap; }
+  #pill.same { color: var(--good); }
+  #pill.changed { color: var(--warn); }
+  #graph { grid-row: 3; touch-action: none; }
+  .card .grip { touch-action: none; font-size: 18px; }
+  nav { position: relative; }
+  @media (max-width: 760px), (max-height: 500px) {
+    body { grid-template-columns: minmax(0, 1fr); }
+    body { overflow: hidden; }
+    body > * { min-width: 0; }
+    nav { padding: 6px; gap: 4px; flex-wrap: nowrap; font-size: 13px; }
+    nav button { padding: 2px 6px; }
+    nav #pos { white-space: nowrap; }
+    nav #view { width: 74px; padding: 2px; }
+    #pill { padding: 1px 5px; }
+    nav #goto, nav #source, nav #fit, nav #found { display: none; }
+    nav #search { display: none; position: absolute; top: 100%; left: 8px; right: 8px; width: auto; z-index: 5; }
+    nav #search.open { display: block; }
+    #rules-toggle, #search-toggle { display: inline-block; }
+    #pill { display: inline; }
+    nav #view { margin-left: auto; }
+    #summary { padding: 2px 8px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    aside { position: fixed; left: 0; right: 0; bottom: 0; max-height: 75vh; z-index: 10; border-left: 0; border-top: 1px solid var(--line);
+            border-radius: 12px 12px 0 0; transform: translateY(100%); transition: transform .25s; box-shadow: 0 -8px 24px rgba(0, 0, 0, .25); }
+    body.rules-open aside { transform: none; }
+    #story { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 8px; }
+    #story-graph-wrap { height: calc(var(--story-height, 70vh) * .62); z-index: 0; }
+    #cards { position: relative; z-index: 1; padding-block: calc(var(--story-height, 70vh) * .04) calc(var(--story-height, 70vh) * .4);
+             gap: calc(var(--story-height, 70vh) * .7); }
+  }
 </style>
 </head>
 <body>
@@ -87,6 +153,7 @@
   <button id="next" title="Next (&rarr;)">&rarr;</button>
   <span id="pos"></span>
   <input type="number" id="goto" min="1" placeholder="#">
+  <button id="search-toggle" title="Search"><svg width="14" height="14" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 10.5 L15 15" stroke="currentColor" stroke-width="2"/></svg></button>
   <input type="search" id="search" placeholder="Spelling">
   <span id="found"></span>
   <select id="source">
@@ -97,8 +164,11 @@
   <select id="view">
     <option value="applied">Applied</option>
     <option value="whole">Whole tangle</option>
+    <option value="story">Story</option>
   </select>
   <button id="fit">Fit</button>
+  <button id="rules-toggle">Rules</button>
+  <span id="pill"></span>
 </nav>
 <div id="summary"></div>
 
@@ -110,6 +180,22 @@
     <g id="labels"></g>
   </g>
 </svg>
+
+<section id="story">
+  <div id="story-graph-wrap">
+    <svg id="story-graph">
+      <defs>
+        <marker id="s-arrow-hn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-hn" d="M0,0 L8,4 L0,8 z"></path></marker>
+        <marker id="s-arrow-dk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-dk" d="M0,0 L8,4 L0,8 z"></path></marker>
+        <marker id="s-arrow-cut" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-cut" d="M0,0 L8,4 L0,8 z"></path></marker>
+      </defs>
+      <g id="s-edges"></g>
+      <g id="s-nodes"></g>
+      <g id="s-labels"></g>
+    </svg>
+  </div>
+  <div id="cards"></div>
+</section>
 
 <aside>
   <div class="pick">
@@ -358,7 +444,7 @@ if (steps.length !== PICK.length || !steps.every(s => RULES[s.id])) steps = clon
 let result, rowOf, pooled, raftOf, droppedWhy;
 let order = [], at = store.get("raft-browser-at", 0);
 let graphviz = null, graph = null, view = [0, 0, 1, 1];
-let dragFrom = null, dropAt = null, panFrom = null;
+let dragFrom = null, dropAt = null;
 
 // ---------- Rules panel ----------
 
@@ -373,6 +459,8 @@ function drawPick() {
   $("pick-status").className = `status ${same ? "same" : "changed"}`;
   $("pick-status").textContent = same ? "= on screen" : "≠ on screen";
   $("restore").hidden = same;
+  $("pill").className = same ? "same" : "changed";
+  $("pill").textContent = same ? "= pick" : "≠ pick";
 }
 
 function control(step, i) {
@@ -394,7 +482,7 @@ function drawRules() {
     const toggle = s.id === "pool" ? "" : `<input type="checkbox" data-i="${i}" data-k="on"${s.on ? " checked" : ""}>`;
     const settings = control(s, i);
     return `<div class="card${s.on ? "" : " off"}${s.id === "pool" ? " pool" : ""}${differs ? " differs" : ""}" data-i="${i}">
-      <div class="head"><span class="grip" draggable="true" title="Drag to reorder">⠿</span><span class="n">${i + 1}</span>${toggle}
+      <div class="head"><span class="grip" title="Drag to reorder">⠿</span><span class="n">${i + 1}</span>${toggle}
         <span class="name">${esc(RULES[s.id].name)}</span>
         ${problems[i] && s.on ? `<span class="badge ignored" title="${esc(problems[i])}">ignored</span>` : ""}
         ${differs ? `<span class="badge differs" title="Differs from Matt's pick">≠ pick</span>` : ""}</div>
@@ -424,31 +512,32 @@ $("rules").addEventListener("change", e => {
 function clearDropMarks() {
   for (const card of $("rules").children) card.classList.remove("drop-above", "drop-below", "dragging");
 }
-$("rules").addEventListener("dragstart", e => {
-  const card = e.target.closest(".card");
-  dragFrom = +card.dataset.i;
-  e.dataTransfer.effectAllowed = "move";
-  e.dataTransfer.setData("text/plain", card.dataset.i);   // Firefox starts no drag without data
-  e.dataTransfer.setDragImage(card, 12, 12);
-  card.classList.add("dragging");
+// Pointer events rather than HTML5 drag and drop, which touch screens never fire.
+$("rules").addEventListener("pointerdown", e => {
+  if (!e.target.classList.contains("grip")) return;
+  dragFrom = +e.target.closest(".card").dataset.i;
+  dropAt = null;
+  e.target.setPointerCapture(e.pointerId);
 });
-$("rules").addEventListener("dragover", e => {
+$("rules").addEventListener("pointermove", e => {
   if (dragFrom === null) return;
-  e.preventDefault();
   const cards = [...$("rules").children];
   dropAt = cards.filter(card => { const box = card.getBoundingClientRect(); return box.top + box.height / 2 < e.clientY; }).length;
   clearDropMarks();
   cards[dragFrom].classList.add("dragging");
   if (dropAt < cards.length) cards[dropAt].classList.add("drop-above"); else cards[cards.length - 1].classList.add("drop-below");
 });
-$("rules").addEventListener("drop", e => {
-  e.preventDefault();
-  const [moved] = steps.splice(dragFrom, 1);
-  steps.splice(dropAt > dragFrom ? dropAt - 1 : dropAt, 0, moved);
+$("rules").addEventListener("pointerup", () => {
+  if (dragFrom === null) return;
+  const from = dragFrom;
   dragFrom = null;
+  clearDropMarks();
+  if (dropAt === null || dropAt === from || dropAt === from + 1) return;
+  const [moved] = steps.splice(from, 1);
+  steps.splice(dropAt > from ? dropAt - 1 : dropAt, 0, moved);
   rulesChanged();
 });
-$("rules").addEventListener("dragend", () => { dragFrom = null; clearDropMarks(); });
+$("rules").addEventListener("pointercancel", () => { dragFrom = null; clearDropMarks(); });
 $("restore").onclick = () => { steps = clone(PICK); rulesChanged(); };
 
 function recompute() {
@@ -458,8 +547,8 @@ function recompute() {
   raftOf = new Map(result.rafts.flatMap(r => [...r.spellings, ...r.devanagari].map(s => [s, r])));
   droppedWhy = new Map(result.dropped.flatMap(r => r.spellings.map(s => [s, r.dropped])));
   drawStats();
-  // The applied view is a different graph under each rule set; the whole tangle only restyles.
-  if (graph) $("view").value === "applied" ? drawTangle() : style();
+  // The applied view and the story differ under each rule set; the whole tangle only restyles.
+  if (graph) $("view").value === "whole" ? style() : drawTangle();
 }
 
 // ---------- Navigation ----------
@@ -639,6 +728,7 @@ function drawTangle() {
   $("goto").max = order.length;
   if (!graphviz) return;
   const applied = $("view").value === "applied";
+  document.body.classList.toggle("story-mode", $("view").value === "story");
   graph = buildGraph(order[at], applied);
   const layoutKey = `${tangles.indexOf(graph.tangle)} ${applied ? JSON.stringify(steps) : "whole"}`;
   if (!layouts.has(layoutKey)) layouts.set(layoutKey, graph.nodes.length ? layout() : null);
@@ -646,9 +736,12 @@ function drawTangle() {
   if (graph.layout) place(graph.layout);
   style();
   fit();
+  if ($("view").value === "story" && graph.layout) render(buildStory(graph.tangle, graph.layout));
 }
 
 $("fit").onclick = () => graph && fit();
+$("rules-toggle").onclick = () => document.body.classList.toggle("rules-open");
+$("search-toggle").onclick = () => { $("search").classList.toggle("open"); $("search").focus(); };
 $("view").onchange = () => drawTangle();
 $("graph").addEventListener("wheel", e => {
   e.preventDefault();
@@ -657,19 +750,383 @@ $("graph").addEventListener("wheel", e => {
   view = [x - (x - view[0]) * zoom, y - (y - view[1]) * zoom, view[2] * zoom, view[3] * zoom];
   setView();
 }, { passive: false });
+// One finger or the mouse pans; two fingers pinch. Each gesture restarts whenever a finger lands or lifts.
+const pointers = new Map();
+let gesture = null;
+const centre = points => [points.reduce((sum, p) => sum + p[0], 0) / points.length, points.reduce((sum, p) => sum + p[1], 0) / points.length];
+const spread = points => points.length < 2 ? 1 : Math.hypot(points[0][0] - points[1][0], points[0][1] - points[1][1]) || 1;
+const startGesture = () => { const points = [...pointers.values()].slice(0, 2); gesture = points.length ? { view, centre: centre(points), spread: spread(points) } : null; };
 $("graph").addEventListener("pointerdown", e => {
-  panFrom = { x: e.clientX, y: e.clientY, view };
+  pointers.set(e.pointerId, [e.clientX, e.clientY]);
   $("graph").setPointerCapture(e.pointerId);
   $("graph").classList.add("panning");
+  startGesture();
 });
 $("graph").addEventListener("pointermove", e => {
-  if (!panFrom) return;
-  const unitsPerPixel = view[2] / $("graph").getBoundingClientRect().width;
-  view = [panFrom.view[0] - (e.clientX - panFrom.x) * unitsPerPixel, panFrom.view[1] - (e.clientY - panFrom.y) * unitsPerPixel, view[2], view[3]];
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  const points = [...pointers.values()].slice(0, 2), box = $("graph").getBoundingClientRect();
+  const [cx, cy] = centre(points), zoom = gesture.spread / spread(points), was = gesture.view;
+  const unitsPerPixel = was[2] / box.width;
+  // The point under the gesture's starting centre stays under the fingers' centre now.
+  const x = was[0] + (gesture.centre[0] - box.left) * unitsPerPixel, y = was[1] + (gesture.centre[1] - box.top) * unitsPerPixel;
+  view = [x - (cx - box.left) * unitsPerPixel * zoom, y - (cy - box.top) * unitsPerPixel * zoom, was[2] * zoom, was[3] * zoom];
   setView();
 });
-$("graph").addEventListener("pointerup", () => { panFrom = null; $("graph").classList.remove("panning"); });
+for (const type of ["pointerup", "pointercancel"]) $("graph").addEventListener(type, e => {
+  pointers.delete(e.pointerId);
+  if (!pointers.size) $("graph").classList.remove("panning");
+  startGesture();
+});
 new ResizeObserver(() => graph && fit()).observe($("graph"));
+
+// ---------- Story: the tangle taken apart by the rules on screen, one card per step (lifted from the scroll-story artifact) ----------
+
+let story = null;
+let stage = -1;
+let shown = [];  // per node {x, y, r, o, w}: what is drawn right now
+let shownEdges = [];  // per edge {line, ab, ba} opacities
+let fromDakshina = [];  // per node: first shown when Dakshina joins
+let frame = 0;
+const clamp = x => Math.min(1, Math.max(0, x));
+const ease = x => x < .5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
+const mix = (from, to, f) => from + (to - from) * f;
+const PHONE = "(max-width: 760px), (max-height: 500px)";
+
+// One run() already says which step cut each link and took out each spelling, so every stage is read off it.
+function buildStory(tangle, { place }) {
+  const stepNumber = text => +text.match(/^step (\d+)/)[1];
+  const poolStep = steps.findIndex(s => s.id === "pool") + 1;
+  const stageSteps = [0, ...steps.map((s, i) => s.on && !result.problems[i] ? i + 1 : 0).filter(Boolean), steps.length + 1];
+  const index = new Map(tangle.members.map((id, i) => [id, i]));
+  const rafts = [...new Set(tangle.members.map(s => raftOf.get(s)).filter(Boolean))].sort((a, b) => b.spellings.length - a.spellings.length);
+  const nodes = tangle.members.map(id => [id]);
+
+  const edges = [], pairs = new Map();
+  for (const link of tangle.links) {
+    const row = rowOf.get(link.key);
+    const share = link.source === "hn" ? row.share ?? link.count / hnAnnotations.get(link.from) : row.share;
+    if (link.source === "dk") { edges.push({ source: "dk", a: index.get(link.from), b: index.get(link.to), ab: [link.count, share], rows: { ab: row } }); continue; }
+    const [x, y] = [link.from, link.to].sort(), key = `${x}\u0001${y}`;
+    if (!pairs.has(key)) { pairs.set(key, { source: "hn", a: index.get(x), b: index.get(y), rows: {} }); edges.push(pairs.get(key)); }
+    const direction = link.from === x ? "ab" : "ba";
+    pairs.get(key)[direction] = [link.count, share];
+    pairs.get(key).rows[direction] = row;
+  }
+  const cutAt = row => row.cut ? stepNumber(row.cut) : pooled.has(row) ? Infinity : poolStep;
+  const outAt = new Map();  // spelling -> [step, look]: English taken out, or a single dropped
+  for (const [s, why] of result.removed) if (index.has(s)) outAt.set(s, [stepNumber(why), "english"]);
+  for (const raft of result.dropped) for (const s of [...raft.spellings, ...raft.devanagari]) if (index.has(s)) outAt.set(s, [stepNumber(raft.dropped), "dropped"]);
+  const hnSpellings = new Set(tangle.links.filter(l => l.source === "hn").flatMap(l => [l.from, l.to]));
+
+  const homes = tangle.members.map(id => place.get(`n:${id}`));
+  const [minX, minY] = [0, 1].map(axis => Math.min(...homes.map(p => p[axis])));
+  const home = homes.map(([x, y]) => [x - minX, y - minY]);
+  const centreOf = new Map(rafts.map(raft => {
+    const points = home.filter((_, i) => raftOf.get(tangle.members[i]) === raft);
+    return [raft, [0, 1].map(axis => points.reduce((sum, p) => sum + p[axis], 0) / points.length)];
+  }));
+
+  const stages = stageSteps.map((n, s) => {
+    const edgeStates = edges.map(edge => edge.source === "dk"
+      ? (n < poolStep ? "hidden" : pooled.has(edge.rows.ab) ? "linked" : "dkcut")
+      : (["ab", "ba"].filter(d => edge.rows[d] && cutAt(edge.rows[d]) > n).join("") || "none").replace("abba", "both"));
+    const touched = new Set();
+    edges.forEach((edge, i) => { const live = liveDirections(edge, edgeStates[i]); if (live.ab || live.ba) touched.add(edge.a).add(edge.b); });
+    const nodeStates = tangle.members.map((id, i) => {
+      const raft = raftOf.get(id), out = outAt.get(id);
+      // After pooling each spelling leans a little toward the rest of its raft.
+      const pull = n >= poolStep && raft ? .15 : 0, [cx, cy] = raft ? centreOf.get(raft) : home[i];
+      const state = !hnSpellings.has(id) && n < poolStep ? "hidden"
+        : out && n > out[0] ? "gone" : out && n === out[0] ? out[1] : touched.has(i) ? "live" : "loose";
+      const share = s === stageSteps.length - 1 && raft ? raft.share.get(id) || 0 : 0;
+      return [state, tangle.produced.get(id) || 0, share, [mix(home[i][0], cx, pull), mix(home[i][1], cy, pull)]];
+    });
+    return { nodes: nodeStates, edges: edgeStates };
+  });
+
+  // Each stage colours its connected sets. A set takes the colour most of its members had, the largest piece of a cracked
+  // set claims it first, and other pieces take fresh colours. The last card uses the Applied view's raft colours.
+  let fresh = 0, previous = [];
+  stages.forEach((stage, s) => {
+    if (s === stages.length - 1) { stage.colours = tangle.members.map(id => raftOf.has(id) ? rafts.indexOf(raftOf.get(id)) : null); return; }
+    const parent = tangle.members.map((_, i) => i);
+    const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+    const visible = i => ["live", "loose"].includes(stage.nodes[i][0]);
+    edges.forEach((edge, i) => {
+      const live = liveDirections(edge, stage.edges[i]);
+      if ((live.ab || live.ba) && visible(edge.a) && visible(edge.b)) parent[find(edge.a)] = find(edge.b);
+    });
+    const sets = new Map();
+    tangle.members.forEach((_, i) => { if (visible(i)) sets.set(find(i), [...(sets.get(find(i)) || []), i]); });
+    const colours = tangle.members.map(() => null), taken = new Set();
+    for (const piece of [...sets.values()].filter(set => set.length > 1).sort((a, b) => b.length - a.length)) {
+      const votes = new Map();
+      for (const i of piece) if (previous[i] !== null && previous[i] !== undefined) votes.set(previous[i], (votes.get(previous[i]) || 0) + 1);
+      const colour = [...votes].sort((a, b) => b[1] - a[1]).map(([c]) => c).find(c => !taken.has(c)) ?? fresh;
+      fresh = Math.max(fresh, colour + 1);
+      taken.add(colour);
+      for (const i of piece) colours[i] = colour;
+    }
+    stage.colours = previous = colours;
+  });
+
+  const linkCount = source => tangle.links.filter(l => l.source === source).length;
+  const names = list => list.length > 12 ? `${list.slice(0, 12).join(", ")} +${list.length - 12}` : list.join(", ") || "nothing";
+  const cards = stageSteps.map((n, s) => {
+    if (s === 0) return ["Every link", `${tangle.spellings.length} spellings · ${linkCount("hn")} hinglishNorm changes · ${linkCount("dk")} Dakshina pairings`];
+    if (s === stageSteps.length - 1) return [`${rafts.length} raft${rafts.length === 1 ? "" : "s"}`, rafts.length
+      ? rafts.slice(0, 6).map(r => r.spellings.map(sp => `${sp} ${percent(r.share.get(sp))}`).join(" · ")).join("; ") + (rafts.length > 6 ? `; +${rafts.length - 6} more` : "")
+      : "none"];
+    const step = steps[n - 1], title = `${n}. ${short(step)}`;
+    const cutHere = tangle.links.filter(l => cutAt(rowOf.get(l.key)) === n);
+    if (step.id === "pool") return [title, `${tangle.links.filter(l => l.source === "dk" && pooled.has(rowOf.get(l.key))).length} Dakshina pairings join · ${cutHere.length} links cut`];
+    const out = [...outAt].filter(([, [m]]) => m === n).map(([s]) => s);
+    if (n > poolStep) return [title, `${step.id === "english" ? "takes out" : "drops"} ${names(out)}`];
+    const source = { hn_share: "hn", hn_floor: "hn", dk_share: "dk", dk_floor: "dk" }[step.id];
+    const before = tangle.links.filter(l => (!source || l.source === source) && cutAt(rowOf.get(l.key)) >= n).length;
+    return [title, `cuts ${cutHere.length} of ${before} ${source === "hn" ? "changes" : source === "dk" ? "pairings" : "links"}`];
+  });
+
+  const extent = { width: Math.max(1, ...home.map(p => p[0])), height: Math.max(1, ...home.map(p => p[1])) };
+  return { nodes, edges, stages, cards, extent, poolStage: stageSteps.indexOf(poolStep) };
+}
+
+// Which directions of an edge are live in a stage: written → normalized for hinglishNorm, romanization → word for Dakshina.
+function liveDirections(edge, state) {
+  if (edge.source === "hn") return { ab: state === "ab" || state === "both", ba: state === "ba" || state === "both" };
+  return { ab: state === "linked", ba: false };
+}
+
+// English and dropped spellings are removed on their rule's step, so their target is gone.
+const NODE_OPACITY = { live: 1, loose: .35 };
+
+function nodeTarget(i, s) {
+  const [state, weight, share, [x, y]] = story.stages[s].nodes[i];
+  const o = NODE_OPACITY[state] ?? 0;
+  // A spelling leaving shrinks to nothing where it stands.
+  const r = o ? radius(isDevanagari(story.nodes[i][0]) ? 2 : weight) : 0;
+  return { x, y, r, o, w: weight, share, state };
+}
+
+function edgeTarget(i, s) {
+  const edge = story.edges[i];
+  const now = story.stages[s];
+  const ends = [now.nodes[edge.a][0], now.nodes[edge.b][0]];
+  const ruleLive = liveDirections(edge, now.edges[i]);
+  // An edge to a spelling that has left the picture goes with it.
+  const live = ends.some(state => state === "gone" || state === "hidden") ? { ab: false, ba: false } : ruleLive;
+  const faded = ends.some(state => state === "dropped" || state === "english");
+  return { line: live.ab || live.ba ? (faded ? .3 : 1) : 0, ab: live.ab ? 1 : 0, ba: live.ba ? 1 : 0, live, ruleLive };
+}
+
+function render(data) {
+  story = data;
+  for (const id of ["s-edges", "s-nodes", "s-labels"]) $(id).replaceChildren();
+  story.nodeEls = story.nodes.map(([id]) => {
+    const g = svg("g", { class: `node${isDevanagari(id) ? " devanagari" : ""}` }, $("s-nodes"));
+    const circle = svg("circle", { r: 0 }, g);
+    const text = svg("text", { x: 0, y: 0 }, g);
+    text.append(id);
+    const weight = svg("tspan", { class: "weight" }, text);
+    return { g, circle, text, weight };
+  });
+  story.edgeEls = story.edges.map(edge => ({
+    line: svg("line", { class: `edge ${edge.source}` }, $("s-edges")),
+    ab: svg("text", { class: "edge-label" }, $("s-labels")),
+    ba: svg("text", { class: "edge-label" }, $("s-labels")),
+  }));
+  story.edges.forEach((edge, i) => {
+    for (const direction of ["ab", "ba"]) {
+      if (!edge[direction]) continue;
+      const [count, share] = edge[direction];
+      story.edgeEls[i][direction].textContent = edge.source === "hn" ? `${number(count)} · ${percent(share)}` : `${count} annotator${count > 1 ? "s" : ""}`;
+    }
+  });
+  fromDakshina = story.stages[0].nodes.map(([state]) => state === "hidden");
+  $("cards").innerHTML = story.cards.map(([title, line], s) => `<article class="story-card" data-stage="${s}"><h2>${esc(title)}</h2><p>${esc(line)}</p></article>`).join("");
+  const target = Math.max(0, stageFromScroll());
+  stage = -1;
+  shown = story.nodes.map((_, i) => ({ ...nodeTarget(i, target), o: 0, r: 0 }));
+  shownEdges = story.edges.map(() => ({ line: 0, ab: 0, ba: 0 }));
+  animateTo(target);
+}
+
+function setStage(next) {
+  if (next !== stage) animateTo(next);
+}
+
+// One tween per stage change: what is cut flashes red and fades, spellings nudge and resize, then arrivals fade in.
+// Dakshina's arrival is slower: its spellings slide in from the right edge and their links draw in once they land.
+// A change arriving mid-tween starts from what is on screen, so tweens never stack.
+function animateTo(next) {
+  const previous = stage, pool = story.poolStage;
+  stage = next;
+  for (const card of $("cards").children) card.classList.toggle("current", +card.dataset.stage === stage);
+  const crossing = previous >= 0 && Math.min(previous, next) < pool && Math.max(previous, next) >= pool;
+  // The motion is the point of the view, so it plays even when the system asks for reduced motion.
+  const phases = crossing ? (next >= pool ? DAKSHINA_IN : DAKSHINA_OUT) : PHASES;
+  const nodeFrom = shown.map(n => ({ ...n }));
+  const edgeFrom = shownEdges.map(e => ({ ...e }));
+  const nodeTo = story.nodes.map((_, i) => nodeTarget(i, next));
+  const edgeTo = story.edges.map((_, i) => edgeTarget(i, next));
+  const before = previous >= 0 ? story.edges.map((_, i) => edgeTarget(i, previous)) : null;
+
+  nodeTo.forEach((to, i) => {
+    const from = nodeFrom[i];
+    to.arriving = crossing && fromDakshina[i] && from.o === 0 && to.o > 0;
+    to.leaving = crossing && fromDakshina[i] && to.state === "hidden" && from.o > 0;
+    if (to.arriving) Object.assign(from, { x: to.x, y: to.y, r: to.r, w: to.w });
+    // A spelling leaving keeps its place; one coming back starts from its place.
+    if (to.o === 0) Object.assign(to, { x: from.x, y: from.y });
+    if (from.o === 0) Object.assign(from, { x: to.x, y: to.y, w: to.w });
+    // A removed spelling takes its rule's look (struck, red) while it fades.
+    const [id] = story.nodes[i], colour = story.stages[next].colours[i];
+    story.nodeEls[i].g.setAttribute("class", `node ${to.state}${isDevanagari(id) ? " devanagari" : ""}`);
+    // Inline colour only on spellings still standing, so an English one turns red through its class.
+    const coloured = colour !== null && (to.state === "live" || to.state === "loose");
+    story.nodeEls[i].circle.style[isDevanagari(id) ? "stroke" : "fill"] = coloured ? `var(--r${colour % RAFT_COLOURS})` : "";
+  });
+  story.edges.forEach((edge, i) => {
+    const to = edgeTo[i];
+    const state = story.stages[next].edges[i];
+    // Cut by this step's rule, in either scroll direction: red while it fades. Dakshina's failed pairings flash once
+    // after its spellings land.
+    const wasLive = before ? before[i].ruleLive : { ab: false, ba: false };
+    to.failedPairing = state === "dkcut" && next >= pool && crossing;
+    to.cutting = { ab: wasLive.ab && !to.ruleLive.ab || to.failedPairing, ba: wasLive.ba && !to.ruleLive.ba };
+    const element = story.edgeEls[i];
+    const cuttingAll = !to.line && (to.cutting.ab || to.cutting.ba);
+    element.line.setAttribute("class", `edge ${edge.source}${cuttingAll ? " cutting" : ""}`);
+    const colour = story.stages[next].colours[edge.a], coloured = colour !== null && !cuttingAll;
+    element.line.style.stroke = coloured ? `var(--r${colour % RAFT_COLOURS})` : "";
+    const liveArrow = `url(#s-arrow-${coloured ? `r${colour % RAFT_COLOURS}` : edge.source})`;
+    const marker = direction => to.live[direction] ? liveArrow : to.cutting[direction] ? "url(#s-arrow-cut)" : "";
+    element.line.setAttribute("marker-end", marker("ab"));
+    element.line.setAttribute("marker-start", marker("ba"));
+    for (const direction of ["ab", "ba"]) element[direction].setAttribute("class", `edge-label${to.cutting[direction] ? " cutting" : ""}`);
+  });
+
+  const start = performance.now();
+  cancelAnimationFrame(frame);
+  // Paint the starting frame now, so an arrival is never shown at its final spot before the first animation frame.
+  step(0, phases, nodeFrom, nodeTo, edgeFrom, edgeTo);
+  draw();
+  const tick = now => {
+    const progress = clamp((now - start) / phases.duration);
+    step(progress, phases, nodeFrom, nodeTo, edgeFrom, edgeTo);
+    draw();
+    if (progress < 1) frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+}
+
+// Windows of each tween's progress for each kind of change.
+const PHASES = { duration: 850, out: [0, .45], cut: [.15, .45], remove: [.3, .9], move: [.2, .8], in: [.5, 1] };
+const DAKSHINA_IN = { ...PHASES, duration: 1500, out: [0, .3], cut: [.05, .3], slide: [.05, .7], appear: [0, .1], in: [.72, .95], flash: [.75, .88, 1] };
+const DAKSHINA_OUT = { ...PHASES, duration: 1500, out: [0, .2], cut: [0, .2], slide: [.2, .9], disappear: [.85, 1], in: [.8, 1] };
+const phase = (progress, [from, to]) => to === from ? 1 : ease(clamp((progress - from) / (to - from)));
+
+function step(progress, phases, nodeFrom, nodeTo, edgeFrom, edgeTo) {
+  const move = phase(progress, phases.move);
+  shown = nodeTo.map((to, i) => {
+    const from = nodeFrom[i];
+    if (to.arriving) {
+      return { ...to, slide: 1 - phase(progress, phases.slide), o: to.o * phase(progress, phases.appear) };
+    }
+    if (to.leaving) {
+      return { ...from, state: to.state, slide: phase(progress, phases.slide), o: from.o * (1 - phase(progress, phases.disappear)) };
+    }
+    const fadeWindow = to.o < from.o ? (to.r === 0 ? phases.remove : phases.out) : phases.in;
+    return {
+      ...to, slide: 0,
+      x: mix(from.x, to.x, move), y: mix(from.y, to.y, move), r: mix(from.r, to.r, move), w: mix(from.w, to.w, move),
+      o: mix(from.o, to.o, phase(progress, fadeWindow)),
+    };
+  });
+  shownEdges = edgeTo.map((to, i) => {
+    const from = edgeFrom[i];
+    if (to.failedPairing) {
+      // Shows up red once the spellings have landed, then fades.
+      const [show, hold, end] = phases.flash;
+      const flash = progress < show ? 0 : progress < hold ? 1 : 1 - phase(progress, [hold, end]);
+      return { line: flash, ab: flash, ba: 0 };
+    }
+    const fade = (a, b, cutting) => mix(a, b, phase(progress, b < a ? (cutting ? phases.cut : phases.out) : phases.in));
+    return {
+      line: fade(from.line, to.line, to.cutting.ab || to.cutting.ba),
+      ab: fade(from.ab, to.ab, to.cutting.ab),
+      ba: fade(from.ba, to.ba, to.cutting.ba),
+    };
+  });
+}
+
+function screen({ x, y, slide }, box) {
+  // Room on the right for the rightmost label, which sits right of its node.
+  const pad = { left: 30, right: 130, top: 30, bottom: 30 };
+  const width = box.width - pad.left - pad.right, height = box.height - pad.top - pad.bottom;
+  // One scale for both axes: the layout is in points with labels kept apart at scale 1, so stretching or shrinking an
+  // axis on its own would push labels into each other. Capped so a small tangle doesn't balloon.
+  const scale = Math.min(width / story.extent.width, height / story.extent.height, 2);
+  const home = {
+    x: pad.left + (width - story.extent.width * scale) / 2 + x * scale,
+    y: pad.top + (height - story.extent.height * scale) / 2 + y * scale,
+  };
+  // A Dakshina arrival starts just past the right edge of the graph.
+  return { x: mix(home.x, box.width + 40, slide || 0), y: home.y };
+}
+
+function draw() {
+  const box = $("story-graph").getBoundingClientRect();
+  const at = shown.map(node => ({ ...node, ...screen(node, box) }));
+  at.forEach((node, i) => {
+    const element = story.nodeEls[i];
+    element.g.setAttribute("transform", `translate(${node.x.toFixed(1)} ${node.y.toFixed(1)})`);
+    element.g.style.opacity = node.o.toFixed(3);
+    element.circle.setAttribute("r", node.r.toFixed(1));
+    element.text.setAttribute("x", (node.r + 4).toFixed(1));
+    // A loose spelling is in no kept change, so from pooling on it carries no weight.
+    const showWeight = !isDevanagari(story.nodes[i][0]) && !(node.state === "loose" && stage >= story.poolStage);
+    element.weight.textContent = showWeight ? ` ${number(Math.round(node.w))}${node.share ? ` · ${percent(node.share)}` : ""}` : "";
+  });
+  story.edges.forEach((edge, i) => {
+    const a = at[edge.a], b = at[edge.b];
+    const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1;
+    const ux = dx / length, uy = dy / length;
+    // Stop short of each circle so the arrowheads stay visible.
+    const x1 = a.x + ux * (a.r + 3), y1 = a.y + uy * (a.r + 3), x2 = b.x - ux * (b.r + 3), y2 = b.y - uy * (b.r + 3);
+    const element = story.edgeEls[i];
+    element.line.setAttribute("x1", x1); element.line.setAttribute("y1", y1);
+    element.line.setAttribute("x2", x2); element.line.setAttribute("y2", y2);
+    element.line.style.opacity = shownEdges[i].line.toFixed(3);
+    // Each direction's label sits nearer the arrowhead it describes.
+    const point = t => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+    const [abX, abY] = point(edge.ba ? .7 : .5), [baX, baY] = point(edge.ab ? .3 : .5);
+    element.ab.setAttribute("x", abX); element.ab.setAttribute("y", abY);
+    element.ba.setAttribute("x", baX); element.ba.setAttribute("y", baY);
+    element.ab.style.opacity = shownEdges[i].ab.toFixed(3);
+    element.ba.style.opacity = shownEdges[i].ba.toFixed(3);
+  });
+}
+
+for (let k = 0; k < RAFT_COLOURS; k++) {
+  const marker = svg("marker", { id: `s-arrow-r${k}`, viewBox: "0 0 8 8", refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, $("story-graph").querySelector("defs"));
+  svg("path", { d: "M0,0 L8,4 L0,8 z", style: `fill: var(--r${k})` }, marker);
+}
+
+function stageFromScroll() {
+  const box = $("story").getBoundingClientRect();
+  const trigger = box.top + box.height * (matchMedia(PHONE).matches ? .8 : .5);
+  let reached = 0;
+  for (const card of $("cards").children) if (card.getBoundingClientRect().top < trigger) reached = +card.dataset.stage;
+  return reached;
+}
+
+$("story").addEventListener("scroll", () => story && setStage(stageFromScroll()), { passive: true });
+new ResizeObserver(() => {
+  document.body.style.setProperty("--story-height", `${$("story").clientHeight}px`);
+  if (story) draw();
+}).observe($("story"));
 
 drawPick(); drawRules(); recompute(); refilter();
 at = Math.max(0, Math.min(order.length - 1, at));
