@@ -36,5 +36,5 @@ largest raft SentiMix uses has 6 spellings (`nahin nhi ni nahi nai nehi`). Some 
 
 Built by `python -m rafts.screen`; one file, opens offline. It browses tangles (everything any hinglishNorm change or
 Dakshina pairing links, before rules), largest first, and colours the rafts the rules make inside each. It starts on
-the rules above, marked as Matt's pick; rules can be turned off, changed or dragged into another order, and the page
+the rules above, marked as Top pick; rules can be turned off, changed or dragged into another order, and the page
 shows what differs. Rules above the pooling card act on single links, rules below it on finished rafts.
