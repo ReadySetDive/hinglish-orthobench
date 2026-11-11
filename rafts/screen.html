@@ -34,7 +34,7 @@
   nav #goto { width: 76px; }
   nav #search { width: 150px; }
   nav #found { color: var(--bad); font-size: 13px; }
-  nav #fit { margin-left: auto; }
+  nav #view { margin-left: auto; }
   #summary { grid-column: 1; padding: 6px 16px; font-family: var(--mono); font-size: 13px; color: var(--muted); }
 
   #graph { grid-column: 1; width: 100%; height: 100%; display: block; user-select: none; cursor: grab; }
@@ -93,6 +93,10 @@
     <option value="all">all</option>
     <option value="hn">with hinglishNorm</option>
     <option value="dk">Dakshina only</option>
+  </select>
+  <select id="view">
+    <option value="applied">Applied</option>
+    <option value="whole">Whole tangle</option>
   </select>
   <button id="fit">Fit</button>
 </nav>
@@ -454,7 +458,8 @@ function recompute() {
   raftOf = new Map(result.rafts.flatMap(r => [...r.spellings, ...r.devanagari].map(s => [s, r])));
   droppedWhy = new Map(result.dropped.flatMap(r => r.spellings.map(s => [s, r.dropped])));
   drawStats();
-  if (graph) style();
+  // The applied view is a different graph under each rule set; the whole tangle only restyles.
+  if (graph) $("view").value === "applied" ? drawTangle() : style();
 }
 
 // ---------- Navigation ----------
@@ -501,9 +506,12 @@ for (const name of [...Array(RAFT_COLOURS).keys()].map(k => `r${k}`).concat("gre
   svg("path", { d: "M0,0 L8,4 L0,8 z", style: `fill: var(--${name})` }, marker);
 }
 
-function buildGraph(tangle) {
+// The applied view keeps only the rafts, their Devanagari words and the links that pooled them.
+function buildGraph(tangle, applied) {
   for (const id of ["edges", "nodes", "labels"]) $(id).replaceChildren();
-  const nodes = tangle.members.map(name => {
+  const members = applied ? tangle.members.filter(s => raftOf.has(s)) : tangle.members;
+  const links = applied ? tangle.links.filter(link => pooled.has(rowOf.get(link.key)) && raftOf.has(link.from) && raftOf.has(link.to)) : tangle.links;
+  const nodes = members.map(name => {
     const devanagari = isDevanagari(name);
     const r = devanagari ? 7 : radius(tangle.produced.get(name) || 0);
     const g = svg("g", { class: `node${devanagari ? " devanagari" : ""}` }, $("nodes"));
@@ -518,7 +526,7 @@ function buildGraph(tangle) {
 
   // One line per pair of spellings; each direction gets its own label, nearer the arrowhead it describes.
   const pairs = new Map();
-  for (const link of tangle.links) {
+  for (const link of links) {
     const [a, b] = [link.from, link.to].sort();
     if (!pairs.has(`${a}\u0001${b}`)) pairs.set(`${a}\u0001${b}`, { a, b });
     pairs.get(`${a}\u0001${b}`)[link.from === a ? "ab" : "ba"] = link;
@@ -547,12 +555,13 @@ function layout() {
   for (const l of graph.labels) boxes.set(l.id, [l.text.getBBox().width + 8, 15]);
   // sep pads each box and pack each piece; overlap=prism needs GTS, which this WASM build lacks, and vpsc moves nodes least.
   // "graph" is quoted because it is a DOT keyword.
-  const dotSource = `graph {
-    graph [mode=major, overlap=vpsc, sep="+6", pack=12, packmode="graph", start=1];
-    node [shape=box, fixedsize=true, label=""];
-    ${[...boxes].map(([id, [w, h]]) => `${JSON.stringify(id)} [width=${w / POINTS_PER_INCH}, height=${h / POINTS_PER_INCH}]`).join(";\n")};
-    ${graph.edges.map(e => `${e.chain.map(id => JSON.stringify(id)).join(" -- ")} [len=0.55]`).join(";\n")}
-  }`;
+  const statements = [
+    'graph [mode=major, overlap=vpsc, sep="+6", pack=12, packmode="graph", start=1]',
+    'node [shape=box, fixedsize=true, label=""]',
+    ...[...boxes].map(([id, [w, h]]) => `${JSON.stringify(id)} [width=${w / POINTS_PER_INCH}, height=${h / POINTS_PER_INCH}]`),
+    ...graph.edges.map(e => `${e.chain.map(id => JSON.stringify(id)).join(" -- ")} [len=0.55]`),
+  ];
+  const dotSource = `graph {\n${statements.join(";\n")}\n}`;
   const place = new Map(), extent = [Infinity, Infinity, -Infinity, -Infinity];
   const radiusOf = new Map(graph.nodes.map(n => [n.id, n.r]));
   for (const { name, pos } of JSON.parse(graphviz.neato(dotSource, "json")).objects) {
@@ -618,7 +627,7 @@ function setView() { $("graph").setAttribute("viewBox", view.join(" ")); }
 
 // A small tangle is blown up at most 1.6 times.
 function fit() {
-  const [x0, y0, x1, y1] = layouts.get(graph.tangle).extent, box = $("graph").getBoundingClientRect(), pad = 24;
+  const [x0, y0, x1, y1] = graph.layout ? graph.layout.extent : [0, 0, 1, 1], box = $("graph").getBoundingClientRect(), pad = 24;
   const scale = Math.min(box.width / (x1 - x0 + 2 * pad), box.height / (y1 - y0 + 2 * pad), 1.6);
   view = [(x0 + x1 - box.width / scale) / 2, (y0 + y1 - box.height / scale) / 2, box.width / scale, box.height / scale];
   setView();
@@ -629,14 +638,18 @@ function drawTangle() {
   $("pos").textContent = `${number(at + 1)} of ${number(order.length)}`;
   $("goto").max = order.length;
   if (!graphviz) return;
-  graph = buildGraph(order[at]);
-  if (!layouts.has(graph.tangle)) layouts.set(graph.tangle, layout());
-  place(layouts.get(graph.tangle));
+  const applied = $("view").value === "applied";
+  graph = buildGraph(order[at], applied);
+  const layoutKey = `${tangles.indexOf(graph.tangle)} ${applied ? JSON.stringify(steps) : "whole"}`;
+  if (!layouts.has(layoutKey)) layouts.set(layoutKey, graph.nodes.length ? layout() : null);
+  graph.layout = layouts.get(layoutKey);
+  if (graph.layout) place(graph.layout);
   style();
   fit();
 }
 
 $("fit").onclick = () => graph && fit();
+$("view").onchange = () => drawTangle();
 $("graph").addEventListener("wheel", e => {
   e.preventDefault();
   const box = $("graph").getBoundingClientRect(), zoom = Math.exp(e.deltaY * .0015);
