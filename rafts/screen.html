@@ -199,9 +199,9 @@
 
 <aside>
   <div class="pick">
-    <b>Matt's pick</b>
+    <b>Top pick</b>
     <ol id="pick-list"></ol>
-    <span id="pick-status" class="status"></span><button id="restore">Back to Matt's pick</button>
+    <span id="pick-status" class="status"></span><button id="restore">Back to Top pick</button>
   </div>
   <div id="rules"></div>
   <div id="stats"></div>
@@ -485,7 +485,7 @@ function drawRules() {
       <div class="head"><span class="grip" title="Drag to reorder">⠿</span><span class="n">${i + 1}</span>${toggle}
         <span class="name">${esc(RULES[s.id].name)}</span>
         ${problems[i] && s.on ? `<span class="badge ignored" title="${esc(problems[i])}">ignored</span>` : ""}
-        ${differs ? `<span class="badge differs" title="Differs from Matt's pick">≠ pick</span>` : ""}</div>
+        ${differs ? `<span class="badge differs" title="Differs from Top pick">≠ pick</span>` : ""}</div>
       ${settings ? `<div class="control">${settings}</div>` : ""}</div>`;
   }).join("");
 }
