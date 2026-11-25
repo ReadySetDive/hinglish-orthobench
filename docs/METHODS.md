@@ -91,11 +91,13 @@ Raft size: smallest 2 spellings, median 3, largest 48.
 | HingMBERT 2B (ours) | mmBERT-base with continued masked-language-model pretraining on about 2B tokens of L3Cube-HingCorpus; `hinglish-orthobench/hing-mmbert` on the Hugging Face Hub |
 | HingRoBERTa | L3Cube's `l3cube-pune/hing-roberta` |
 
-HingMBERT 1B and HingMBERT 2B (ours) are separate continuations of mmBERT-base (`pipeline/finetune.py`,
-`models/hingmmbert/__init__.py`). The 2B recipe
-(`models/hingmmbert/__init__.py`): the romanized L3Cube-HingCorpus, unfiltered; warmup-stable-decay schedule, learning
-rate 3e-4, 15% masking, 64 sequences x 512 tokens per step, per-tweet attention, seed 544, bf16; a stable phase to
-1.8B tokens, then a decay over 200M tokens to 2.0B.
+HingMBERT 1B and HingMBERT 2B (ours) are two separate continued-pretraining runs from mmBERT-base on the same shuffled
+L3Cube-HingCorpus stream in the same order; HingMBERT 1B is not a checkpoint of the 2B run, and the 2B run did not
+start from it. Beyond tokens seen (1.0B, about 0.7 passes over the corpus, against 2.0B, about 1.4 passes), the runs
+differ in peak learning rate (5e-5 against 3e-4), schedule (6% warmup then linear decay to zero, against a 20M-token
+warmup, a constant rate, then a 1-sqrt decay over the last 200M tokens), and attention (packed tweets attend to each
+other, against per-tweet attention); masking (15%), batch (64 x 512 tokens), optimizer, bf16 precision and seed 544
+are shared.
 
 ### The label-noise panel (H4)
 
