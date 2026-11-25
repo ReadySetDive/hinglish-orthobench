@@ -11,6 +11,7 @@ macro-F1 lost to one swap: over the 2,784 dev tweets that have a slot, macro-F1 
             when each tweet gets one random swap of the kind. A tweet's chance of each label is the mean over its slots
             of the mean over a slot's swaps of that kind, and macro-F1 is computed from those expected counts. A tweet with
             no swap of a given kind keeps its original label. Per run, then the mean over seeds. In points (0.01 macro-F1).
+            H2's is the same with the swaps of the kind restricted to one edit distance.
 H3's macro-F1 is over all 3,000 original dev tweets.
 edit distance: Levenshtein distance between the old and new spelling (DuckDB levenshtein)
 kind        the kind of change of a swap: natural, a rule-based function (noise_*), word removed, random letters
@@ -23,7 +24,10 @@ kind group  natural, rule-based (the ten functions together) or random letters; 
 share of random letters     (1 - cosine) / (1 - the cosine of random letters at the same slot, model, seed and layer);
             a slot without random letters is left out
 Averaged in this order: over a slot's swaps of the kind group (h5_slots, per seed), then over seeds, then over slots
-(h5_by_kind_group). The lowest and highest seed are each seed's mean over slots.
+(h5_by_kind_group). The lowest and highest seed are each seed's mean over slots. The SD over slots is the sample standard
+deviation of the slots' values that the mean over slots averages. Of the word-state cosine also: the median over slots,
+and the mean and SD over the top 80% of slots (the highest ceil(0.8 x slots) values at that layer, ties broken by
+tweet id and position), for the massive activations that from layer 13 collapse the cosine at a minority of slots.
 
 Incremental: swaps, loaded_logs, logged, outcomes and layer_cosine are kept between runs of this step, and each run loads only the
 logs not in the database yet, one log at a time, so memory holds one log whatever the number of runs. Every other table
@@ -142,36 +146,48 @@ for log_path in sorted(glob.glob("results/pipeline/logs/*.jsonl.gz")):
     database.execute("COMMIT")
     print(f"{run}: loaded")
 
-# One run at a time: over all runs at once, per_slot alone has a row per run, slot, kind and label
-database.execute("CREATE OR REPLACE TEMP TABLE h1_macro_f1 (run VARCHAR, model VARCHAR, seed INTEGER, kind VARCHAR, macro_f1 DOUBLE)")
+# Macro-F1 lost to one swap from a set of swaps: for H1 a kind (edit distance NULL), for H2 a kind at one edit distance.
+# Both come from this one computation, so they cannot drift apart. A rule-based function makes all its swaps at one edit
+# distance, so its H2 set is its H1 set and its macro-F1 lost in h2_by_edit_distance equals the one in h1_loss_by_kind.
+# One run at a time: over all runs at once, per_slot alone has a row per run, slot, set of swaps and label
+database.execute("""CREATE OR REPLACE TEMP TABLE one_swap_macro_f1
+    (run VARCHAR, model VARCHAR, seed INTEGER, kind VARCHAR, edit_distance BIGINT, macro_f1 DOUBLE)""")
 for (run,) in database.execute("SELECT DISTINCT run FROM outcomes WHERE training = 'none-train'").fetchall():
-    database.execute(f"""INSERT INTO h1_macro_f1
+    database.execute(f"""INSERT INTO one_swap_macro_f1
         WITH outcomes_of_run AS (
             SELECT * FROM outcomes WHERE run = '{run}'),
+        swap_sets AS (
+            SELECT run, kind, NULL AS edit_distance, tweet_id, position, chosen_after FROM outcomes_of_run
+            UNION ALL
+            SELECT run, kind, edit_distance, tweet_id, position, chosen_after FROM outcomes_of_run
+            WHERE kind = 'natural' OR kind LIKE 'noise_%'),
         per_slot AS (
-            SELECT run, kind, tweet_id, position, label, avg((chosen_after = label)::INT) AS share
-            FROM outcomes_of_run CROSS JOIN range(1, 4) labels(label) GROUP BY ALL),
+            SELECT run, kind, edit_distance, tweet_id, position, label, avg((chosen_after = label)::INT) AS share
+            FROM swap_sets CROSS JOIN range(1, 4) labels(label) GROUP BY ALL),
         per_tweet AS (
-            SELECT run, kind, tweet_id, label, avg(share) AS share FROM per_slot GROUP BY ALL),
+            SELECT run, kind, edit_distance, tweet_id, label, avg(share) AS share FROM per_slot GROUP BY ALL),
         original AS (
             SELECT DISTINCT run, model, seed, tweet_id, label, (chosen = label)::INT AS share
             FROM outcomes_of_run CROSS JOIN range(1, 4) labels(label)),
         one_swap AS (
-            SELECT o.run, o.model, o.seed, k.kind, o.tweet_id, o.label, coalesce(t.share, o.share) AS share
-            FROM original o CROSS JOIN (SELECT DISTINCT kind FROM swaps) k
-            LEFT JOIN per_tweet t ON t.run = o.run AND t.kind = k.kind AND t.tweet_id = o.tweet_id AND t.label = o.label
+            SELECT o.run, o.model, o.seed, s.kind, s.edit_distance, o.tweet_id, o.label, coalesce(t.share, o.share) AS share
+            FROM original o CROSS JOIN (SELECT DISTINCT kind, edit_distance FROM per_tweet) s
+            LEFT JOIN per_tweet t ON t.run = o.run AND t.kind = s.kind AND t.edit_distance IS NOT DISTINCT FROM s.edit_distance
+                                     AND t.tweet_id = o.tweet_id AND t.label = o.label
             UNION ALL
-            SELECT run, model, seed, 'original', tweet_id, label, share FROM original),
+            SELECT run, model, seed, 'original', NULL, tweet_id, label, share FROM original),
         per_label AS (
-            SELECT run, model, seed, kind, label,
+            SELECT run, model, seed, kind, edit_distance, label,
                    2 * sum(share * (gold = label)::INT) / (sum(share) + sum((gold = label)::INT)) AS f1
             FROM one_swap JOIN gold USING (tweet_id) GROUP BY ALL)
-        SELECT run, model, seed, kind, avg(f1) AS macro_f1 FROM per_label GROUP BY ALL""")
+        SELECT run, model, seed, kind, edit_distance, avg(f1) AS macro_f1 FROM per_label GROUP BY ALL""")
+database.execute("""CREATE OR REPLACE TEMP TABLE points_lost AS
+    SELECT a.model, a.kind, a.edit_distance, avg(100 * (o.macro_f1 - a.macro_f1)) AS points_lost
+    FROM one_swap_macro_f1 a JOIN one_swap_macro_f1 o ON o.run = a.run AND o.kind = 'original'
+    WHERE a.kind <> 'original' GROUP BY ALL""")
 database.execute("""CREATE OR REPLACE TABLE h1_loss_by_kind AS
     WITH lost AS (
-        SELECT a.model, a.kind, avg(100 * (o.macro_f1 - a.macro_f1)) AS points_lost
-        FROM h1_macro_f1 a JOIN h1_macro_f1 o ON o.run = a.run AND o.kind = 'original'
-        WHERE a.kind <> 'original' GROUP BY ALL),
+        SELECT model, kind, points_lost FROM points_lost WHERE edit_distance IS NULL),
     pooled AS (
         SELECT model, kind,
                sum(ld) FILTER (WHERE wipeout_ld IS NOT NULL) / sum(wipeout_ld) AS ldr,
@@ -182,12 +198,16 @@ database.execute("""CREATE OR REPLACE TABLE h1_loss_by_kind AS
     FROM lost JOIN pooled USING (model, kind)
     ORDER BY noise_level, model""")
 database.execute("""CREATE OR REPLACE TABLE h2_by_edit_distance AS
-    SELECT model, kind, edit_distance,
-           count(*) AS swaps,
-           sum(ld) FILTER (WHERE wipeout_ld IS NOT NULL) / sum(wipeout_ld) AS ldr,
-           100 * avg(flipped::INT) AS flip_rate
-    FROM outcomes WHERE training = 'none-train' AND (kind = 'natural' OR kind LIKE 'noise_%')
-    GROUP BY ALL ORDER BY model, edit_distance, kind""")
+    WITH pooled AS (
+        SELECT model, kind, edit_distance,
+               count(*) AS swaps,
+               sum(ld) FILTER (WHERE wipeout_ld IS NOT NULL) / sum(wipeout_ld) AS ldr,
+               100 * avg(flipped::INT) AS flip_rate
+        FROM outcomes WHERE training = 'none-train' AND (kind = 'natural' OR kind LIKE 'noise_%')
+        GROUP BY ALL)
+    SELECT pooled.*, points_lost
+    FROM pooled JOIN points_lost USING (model, kind, edit_distance)
+    ORDER BY model, edit_distance, kind""")
 database.execute("""CREATE OR REPLACE TABLE h3_by_training AS
     WITH chosen AS (
         SELECT run, model, training, tweet_id, list_position(score, list_max(score)) AS chosen FROM logged WHERE swap IS NULL),
@@ -251,10 +271,25 @@ database.execute("""CREATE OR REPLACE TABLE h5_by_kind_group AS
         SELECT model, tweet_id, position, kind_group, layer,
                avg(word_cosine) AS word_cosine, avg(tweet_cosine) AS tweet_cosine, avg(word_share_of_random) AS word_share_of_random
         FROM h5_slots GROUP BY ALL),
+    -- Ranked per layer, so the slots in the top 80% differ from layer to layer. Ties are broken by tweet id and position,
+    -- so exactly ceil(0.8 x slots) are kept.
+    ranked AS (
+        SELECT *,
+               row_number() OVER (PARTITION BY model, kind_group, layer ORDER BY word_cosine DESC, tweet_id, position)
+               <= ceil(0.8 * count(*) OVER (PARTITION BY model, kind_group, layer)) AS in_word_cosine_top80
+        FROM over_seeds),
     over_slots AS (
         SELECT model, kind_group, layer, count(*) AS slots,
-               avg(word_cosine) AS word_cosine, avg(tweet_cosine) AS tweet_cosine, avg(word_share_of_random) AS word_share_of_random
-        FROM over_seeds GROUP BY ALL),
+               avg(word_cosine) AS word_cosine,
+               stddev_samp(word_cosine) AS word_cosine_sd_over_slots,
+               median(word_cosine) AS word_cosine_median,
+               count(*) FILTER (WHERE in_word_cosine_top80) AS slots_top80,
+               avg(word_cosine) FILTER (WHERE in_word_cosine_top80) AS word_cosine_top80,
+               stddev_samp(word_cosine) FILTER (WHERE in_word_cosine_top80) AS word_cosine_top80_sd,
+               avg(tweet_cosine) AS tweet_cosine,
+               stddev_samp(tweet_cosine) AS tweet_cosine_sd_over_slots,
+               avg(word_share_of_random) AS word_share_of_random
+        FROM ranked GROUP BY ALL),
     per_seed AS (
         SELECT model, seed, kind_group, layer,
                avg(word_cosine) AS word_cosine, avg(tweet_cosine) AS tweet_cosine, avg(word_share_of_random) AS word_share_of_random
@@ -286,7 +321,8 @@ HEADERS = {
          "edit distance",
          "swaps (count, all seeds)",
          LDR_HEADER,
-         "flip rate (% of swaps, seeds pooled)"]),
+         "flip rate (% of swaps, seeds pooled)",
+         "macro-F1 lost to one swap of the kind at the edit distance (points, mean over seeds)"]),
     "h3_by_training": (
         "H3. Per model and training treatment.",
         ["model",

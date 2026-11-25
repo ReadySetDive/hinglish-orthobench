@@ -7,7 +7,8 @@ H2  one panel per model, x: edit distance, y: LDR (pooled over swaps and seeds),
     function makes one edit (distance 1, or 2 for a transposition)
 H5  x: layer (the embedding, 1 to 22, the final normalization), y: the word-state cosine between the original tweet and
     its swap, mean over a slot's swaps of the kind group, then seeds, then slots; one line per model, the band from its
-    lowest to its highest seed. One panel per kind group:
+    lowest to its highest seed; in the two word-state cosine figures by kind group, dotted lines at the mean plus and
+    minus one SD over slots. One panel per kind group:
         h5_word_cosine_by_kind           natural, rule-based, random letters
         h5_share_of_random_letters       natural and rule-based, as a share of random letters at the same slot
         h5_natural_by_commonness         natural, to a more common, an as common and a rarer spelling in the raft
@@ -73,13 +74,18 @@ figure.savefig("results/pipeline/figures/h2_ldr_by_edit_distance.png", dpi=150)
 
 def draw_layers(rows, kind_groups, ylabel, file_name):
     """One panel per kind group, one line per model. rows: (model, kind group, layer, mean, lowest seed, highest seed),
-    in layer order."""
+    or with a seventh column, the SD over slots, drawn as dotted lines at the mean plus and minus one SD; in layer order."""
     figure, axes = plt.subplots(1, len(kind_groups), figsize=(5.5 * len(kind_groups), 4.5), sharey=True, squeeze=False)
     for panel, kind_group in zip(axes[0], kind_groups):
         for model in [model for model in MODELS if any(row[0] == model for row in rows)]:
-            layers, means, lowest, highest = zip(*[row[2:] for row in rows if row[:2] == (model, kind_group)])
+            layers, means, lowest, highest, *sd_over_slots = zip(*[row[2:] for row in rows if row[:2] == (model, kind_group)])
             # a model keeps its color from the H1 figure
             color = f"C{MODELS.index(model)}"
+            # drawn before the mean so it lies behind it; the y axis scales to fit them, so none is clipped
+            for sd in sd_over_slots:
+                for side in (1, -1):
+                    panel.plot(layers, [mean + side * spread for mean, spread in zip(means, sd)],
+                               color=color, linestyle=":", linewidth=0.8)
             panel.plot(layers, means, color=color, marker="o", markersize=3, label=model)
             panel.fill_between(layers, lowest, highest, color=color, alpha=0.2, linewidth=0)
         panel.set_title(kind_group)
@@ -87,7 +93,8 @@ def draw_layers(rows, kind_groups, ylabel, file_name):
         panel.set_xlabel("layer")
         panel.grid(alpha=0.3)
     axes[0][0].set_ylabel(ylabel)
-    axes[0][-1].legend(fontsize="small", title="band: lowest to highest seed", title_fontsize="small")
+    legend_title = "band: lowest to highest seed" + ("\ndotted: mean ± 1 SD over slots" if len(rows[0]) == 7 else "")
+    axes[0][-1].legend(fontsize="small", title=legend_title, title_fontsize="small")
     figure.tight_layout()
     figure.savefig(f"results/pipeline/figures/{file_name}.png", dpi=150)
     plt.close(figure)
@@ -95,7 +102,9 @@ def draw_layers(rows, kind_groups, ylabel, file_name):
 
 H5_ORDER = "mean over a slot's swaps, then seeds, then slots"
 by_kind_group = """SELECT model, kind_group, layer, {0}, {0}_lowest_seed, {0}_highest_seed FROM h5_by_kind_group ORDER BY layer"""
-word_cosine = database.execute(by_kind_group.format("word_cosine")).fetchall()
+word_cosine = database.execute("""
+    SELECT model, kind_group, layer, word_cosine, word_cosine_lowest_seed, word_cosine_highest_seed, word_cosine_sd_over_slots
+    FROM h5_by_kind_group ORDER BY layer""").fetchall()
 draw_layers(word_cosine, ["natural", "rule-based", "random letters"],
             f"word-state cosine, original vs swap\n({H5_ORDER})", "h5_word_cosine_by_kind")
 draw_layers(database.execute(by_kind_group.format("word_share_of_random")).fetchall(), ["natural", "rule-based"],
