@@ -12,6 +12,7 @@ pipeline.finetune only). From the repository root, for example:
 5. uv run python -m pipeline.score MODEL TRAINING SEED          each fine-tuned encoder, scored                     GPU
 6. uv run python -m pipeline.layer_cosine                       H5's layer cosines, 3 encoders x 3 seeds            GPU
 7. uv run python -m pipeline.tables                             the measures, the H1, H2, H3 tables and H5's        CPU
+                                                                loads only logs not yet in pipeline.duckdb; delete it to rebuild from nothing
 8. uv run python -m pipeline.figures                            the H1, H2 and H5 figures                           CPU
 
 uv run python -m pipeline     prints this order.
