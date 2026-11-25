@@ -40,15 +40,15 @@ with a language tag: `Hin`, `Eng`, `O` or `EMT`.
 
 ### The SM80 rafts
 
-A raft is one Hindi word (Devanagari) with every spelling (Roman letters) of it in SentiMix, with each spelling's
-count of uses. The 3,155 SM80 rafts are an input file, `data/raw/sm80/rafts.json`, not built by the pipeline (how they were
-built is also shown in `docs/plan.html` and `docs/rafts.html`). Example: कहाँ = kahan 75, kahn 4, knha 4, kaanha 1, kahaa 1, kahaaa 1, kahaan 1.
+A raft is one Hindi word (Devanagari) with the spellings (Roman letters) of it in SentiMix that pass the SM80 rule, with each spelling's
+count of uses. The 3,155 SM80 rafts are an input file, `data/raw/sm80/rafts.json`, not built by the pipeline; it
+downloads on first use from the public Hugging Face dataset `hinglish-orthobench/sm80-rafts` (how they were built is also shown in `docs/plan.html` and `docs/raft-story.html`). Example: कहाँ = kahan 75, kahn 4, knha 4, kaanha 1, kahaa 1, kahaaa 1, kahaan 1.
 
-**How they were built.** Claude Haiku (`claude-haiku-5-5`, effort `xhigh`, through the Message Batches API) read every
-tweet of SentiMix (all 20,000: train, dev set and test set), one request per tweet, and wrote for each word with at
-least one letter the word it stands for in its standard spelling, with a Devanagari form for every Hindi word.
-SentiMix's own language tags were not shown. Answers failing automatic checks were asked again, up to three times.
-Opus readers then corrected 6,600 slot answers in 4,086 tweets. No human check or agreement measure of either pass is
+**How they were built.** An LLM annotation pass read each word of every tweet of SentiMix in context (all 20,000:
+train, dev set and test set), one request per tweet, and wrote for each word with at least one letter the word it stands
+for in its standard spelling, with a Devanagari form for every Hindi word. SentiMix's own language tags were not shown.
+Answers failing automatic checks were asked again, up to three times. A correction pass then changed 6,600 words in
+4,086 tweets. No human check or agreement measure of either pass is
 recorded. Each time a Latin-script word was read as one word with an all-Devanagari Hindi form, that is one use
 linking the spelling (lowercased) to that Devanagari word, as inflected in the tweet. The exact rule (the query that built `rafts.json`, run outside this repo):
 
@@ -87,7 +87,7 @@ Raft size: smallest 2 spellings, median 3, largest 48.
 | Checkpoint | Source |
 |---|---|
 | mmBERT-base | `jhu-clsp/mmBERT-base`, the multilingual base model, no Hinglish pretraining |
-| HingMBERT 1B | mmBERT-base with continued masked-language-model pretraining on about 1B tokens of L3Cube-HingCorpus; team dataset, `models/weights/hingmbert-1b` |
+| HingMBERT 1B | mmBERT-base with continued masked-language-model pretraining on about 1B tokens of L3Cube-HingCorpus; `hinglish-orthobench/hing-mmbert-1b` on the Hugging Face Hub |
 | HingMBERT 2B (ours) | mmBERT-base with continued masked-language-model pretraining on about 2B tokens of L3Cube-HingCorpus; `hinglish-orthobench/hing-mmbert` on the Hugging Face Hub |
 | HingRoBERTa | L3Cube's `l3cube-pune/hing-roberta` |
 
@@ -101,7 +101,7 @@ are shared.
 
 ### The label-noise panel (H4)
 
-Five Hindi-speaking panelists relabelled 402 test-set tweets, blind to gold. This is a teammate's finished part (the panel report); its files are not in the team dataset.
+Five Hindi-speaking panelists relabelled 402 test-set tweets, blind to gold. Shail Shah ran the panel analysis; his panel report gives the results. The panel files are kept separately.
 
 ## 3. Units
 
@@ -147,8 +147,8 @@ is letters a to z only. `random` is seeded once with 544.
 | word removed | the word taken out, the punctuation around it kept; one per slot | 25,315 |
 | random letters | 16 draws of the word's length, letters weighted by their frequency in train's `Hin`-tagged tokens; never the word, a same-length spelling of the slot's other swaps, or an earlier draw (8 to 15 draws at the 363 slots whose word is one letter) | 403,513 |
 
-Totals: 1,743,675 dev swaps; 1,064,352 rule-based; 428,828 erasures. The ten functions were written by teammate
-Medini (`variants/spelling_noise.py`).
+Totals: 1,743,675 dev swaps; 1,064,352 rule-based; 428,828 erasures. Medini Patil wrote the ten functions
+(`variants/spelling_noise.py`).
 
 ## 4. Models and runs
 
@@ -241,13 +241,13 @@ value at that slot). In the two word-state cosine figures by kind group, dotted 
 ## 7. Per hypothesis
 
 Database: `results/pipeline/pipeline.duckdb`. Text tables: `results/pipeline/tables.md`. Figures:
-`results/pipeline/figures/`. The tables as built are also in the Hugging Face dataset `hinglish-orthobench/sentimix-swaps` (section 8).
+`results/pipeline/figures/`. The tables as built are also in the team's private Hugging Face dataset `hinglish-orthobench/sentimix-swaps` (section 8).
 
 | | Data | Models and runs | Measures | Where | Read against |
 |---|---|---|---|---|---|
 | H1 | all dev swaps, 13 kinds; 2,784 dev tweets with a slot | 6 models, `none-train`: 22 runs | macro-F1 lost (mean over seeds), LDR and flip rate (seeds pooled), noise level, per model x kind | table `h1_loss_by_kind`; `tables.md` section "H1."; `h1_loss_by_kind.png` (x: kinds by noise level, y: macro-F1 lost, one line per model) | H1 holds if HingMBERT 1B, HingMBERT 2B (ours) and HingRoBERTa lose less than mmBERT-base and the TF-IDF baselines (plan page) |
 | H2 | dev swaps of kind natural and the ten functions | 6 models, `none-train`: 22 runs | LDR and flip rate (seeds pooled), macro-F1 lost (mean over seeds), per model x kind x edit distance | table `h2_by_edit_distance`; `tables.md` section "H2."; `h2_ldr_by_edit_distance.png` (one panel per model, LDR by edit distance, natural against each function, at the edit distances rule-based swaps have: 1 and 2) | each function against natural within the same edit distance, as the hypothesis states it; the plan page states no further criterion |
-| H3 | all 3,000 original dev tweets (macro-F1); natural and rule-based dev swaps (LDR) | 4 encoders x 3 training treatments x 5 seeds: 60 runs; the 2 TF-IDF runs appear as `none-train` rows | macro-F1 (mean over seeds), natural LDR and rule-based LDR (pooled over swaps and seeds), per model x training treatment | table `h3_by_training`; `tables.md` section "H3." | `denorm-att-train` against `denorm-rule-train` per model, as the hypothesis states it; the plan page states no further criterion |
+| H3 | all 3,000 original dev tweets (macro-F1); natural and rule-based dev swaps (LDR) | 4 encoders x 3 training treatments x 5 seeds: 60 runs; the 2 TF-IDF runs appear as `none-train` rows | macro-F1 (mean over seeds), natural LDR and rule-based LDR (pooled over swaps and seeds), per model x training treatment | table `h3_by_training`; `tables.md` section "H3." | `denorm-att-train` against `denorm-rule-train` per model, as the hypothesis states it; the plan page marks H3's result "Mixed" and states under the hypothesis row what that word means |
 | H4 | 402 test-set tweets relabelled by five panelists, blind to gold | HingRoBERTa, original training | majority label; unanimous (all five agree), tied (no single most-given label, left out of the model comparison) and disputed (the rest) tweets; Fleiss' κ; macro-F1 against the panel majority | the panel report (not in the pipeline) | the sources state none beyond the hypothesis |
 | H5 | 1,000 sampled dev slots, every swap but word removed | mmBERT-base, HingMBERT 1B, HingMBERT 2B (ours), `none-train`, seeds 1 to 3: 9 runs | word-state and tweet-state cosine (mean and SD over slots; for the word state also 25th percentile, median and 75th percentile over slots, share of slots below 0.3, and mean and SD over the top 80% of slots) and share of random letters, per model x kind group x layer | tables `h5_slots` (per seed and slot) and `h5_by_kind_group`; figures `h5_word_cosine_by_kind.png`, `h5_share_of_random_letters.png`, `h5_natural_by_commonness.png`, `h5_tweet_cosine_by_kind.png`, and `h5_slot_TWEETID_WORD.png` for the running example and the four other slots with the lowest tweet ids that have all three kind groups | the Hinglish-pretrained models against mmBERT-base, layer by layer, as the hypothesis states it; the three models are the ones that differ only in Hinglish pretraining (`pipeline/layer_cosine.py`) |
 
@@ -262,7 +262,7 @@ All commands from the repo root; everything generated goes to `results/pipeline/
 | 1 | `pipeline.swaps` | SentiMix dev and train, rafts | `dev/swaps.jsonl` `{swap, tweet_id, position, kind, before, after, text}` | no |
 | 2 | `pipeline.denorm_train SEED` | SentiMix train, rafts | `train/denorm-att-train-sSEED.jsonl`, `train/denorm-rule-train-sSEED.jsonl` `{tweet_id, text}` | no |
 | 3 | `pipeline.finetune MODEL TRAINING SEED` | SentiMix train, or `train/TRAINING-sSEED.jsonl` | `models/MODEL__TRAINING__sSEED/` | yes |
-| 4 | `pipeline.tfidf` | SentiMix train and dev, `dev/swaps.jsonl` | `logs/word-tfidf__none-train.jsonl.gz`, `logs/character-tfidf__none-train.jsonl.gz` (about 11 GB of RAM, about 7 minutes) | no |
+| 4 | `pipeline.tfidf` | SentiMix train and dev, `dev/swaps.jsonl` | `logs/word-tfidf__none-train.jsonl.gz`, `logs/character-tfidf__none-train.jsonl.gz` (peak 12.8 GiB of RAM, about 7 minutes) | no |
 | 5 | `pipeline.score MODEL TRAINING SEED` | `models/MODEL__TRAINING__sSEED/`, SentiMix dev, `dev/swaps.jsonl` | `logs/MODEL__TRAINING__sSEED.jsonl.gz` | yes |
 | 6 | `pipeline.layer_cosine` | the nine `none-train` models of H5, `dev/swaps.jsonl`, SentiMix dev | `logs/layer-cosine/MODEL__none-train__sSEED.parquet` | yes |
 | 7 | `pipeline.tables` | the logs, the layer-cosine logs, `dev/swaps.jsonl`, SentiMix dev (gold), rafts (counts) | `pipeline.duckdb`, `tables.md` | no |
@@ -273,29 +273,31 @@ the tables `swaps`, `loaded_logs`, `logged`, `outcomes` and `layer_cosine` are k
 only the logs not yet in the database, one log at a time in its own transaction, so memory holds one log whatever the
 number of runs. Every other table is rebuilt each time. A log whose row count differs from the one loaded stops the
 step. To rebuild from nothing (a new swap list, a log scored again), delete `results/pipeline/pipeline.duckdb` and
-its `.wal`. All logs load in about 6 minutes. The figures were last drawn before the denormalized-training logs were
-loaded; they use `none-train` runs only.
+its `.wal`. All logs load in about 6 minutes. The figures use `none-train` runs only.
 
-**Inputs and logs.** Two inputs are not built by the pipeline: `data/raw/sm80/rafts.json` and
-`models/weights/hingmbert-1b` (for step 3 only). Both, and everything the pipeline writes except the 40 H3 fine-tuned
-models and `pipeline.duckdb`, are in the private Hugging Face dataset `hinglish-orthobench/sentimix-swaps`. After
-`pip install -U huggingface_hub` and `hf auth login`:
+**Inputs and logs.** Every input downloads itself on first use, from public sources: SentiMix (`RTT1/SentiMix`) and
+the SM80 rafts (`hinglish-orthobench/sm80-rafts`) into `data/raw/`, and the base models from the Hugging Face Hub:
+mmBERT-base (`jhu-clsp/mmBERT-base`), HingRoBERTa (`l3cube-pune/hing-roberta`), HingMBERT 1B
+(`hinglish-orthobench/hing-mmbert-1b`) and HingMBERT 2B (ours) (`hinglish-orthobench/hing-mmbert`). What the pipeline
+writes, the fine-tuned models, the scoring logs, the rebuilt swap list and train sets, the tables and figures (all but
+the 40 H3 fine-tuned models and `pipeline.duckdb`), is also in the team's private Hugging Face dataset
+`hinglish-orthobench/sentimix-swaps`, so a run can start part way. Everything in it can be rebuilt with the pipeline.
+Team members: ask Matt to add you to the hinglish-orthobench organisation on Hugging Face, then
+`pip install -U huggingface_hub` and `hf auth login`. These commands need that team access:
 
 ```
-# rafts, dev swap list, train sets (40 MB)
-hf download hinglish-orthobench/sentimix-swaps --repo-type dataset --include "data/raw/sm80/*" "results/pipeline/dev/*" "results/pipeline/train/*" --local-dir .
+# dev swap list, train sets (40 MB)
+hf download hinglish-orthobench/sentimix-swaps --repo-type dataset --include "results/pipeline/dev/*" "results/pipeline/train/*" --local-dir .
 gunzip results/pipeline/dev/swaps.jsonl.gz
-# HingMBERT 1B checkpoint (1.3 GB)
-hf download hinglish-orthobench/sentimix-swaps --repo-type dataset --include "models/weights/hingmbert-1b/*" --local-dir .
 # the 20 original-training fine-tuned encoders (24.6 GB), or one folder of results/pipeline/models/
 hf download hinglish-orthobench/sentimix-swaps --repo-type dataset --include "results/pipeline/models/*" --local-dir .
-# all 62 logs and the nine H5 layer-cosine logs (3.2 GB): with these, the first download and SentiMix, steps 7 and 8 run without a GPU
+# all 62 logs and the nine H5 layer-cosine logs (3.2 GB): with these and the dev swap list, steps 7 and 8 run without a GPU
 hf download hinglish-orthobench/sentimix-swaps --repo-type dataset --include "results/pipeline/logs/*" --local-dir .
 # the tables and figures as built (2 MB)
 hf download hinglish-orthobench/sentimix-swaps --repo-type dataset --include "results/pipeline/tables.md" "results/pipeline/figures/*" --local-dir .
 ```
 
-SentiMix downloads itself on first use. The H4 panel files are not in the dataset: ask Matt or Shail.
+The H4 panel files are available from Matt or Shail.
 
 ## 9. Known differences from the earlier private runs
 
@@ -340,3 +342,11 @@ From a comparison with the earlier runs (its files are not in this repo), for th
 | swap | one slot respelled | 3 |
 | training treatment | `none-train`, `denorm-att-train`, `denorm-rule-train` | 4 |
 | word state, tweet state, cosine | H5's layer measures | 6 |
+
+## 11. Credits
+
+Charlie Chen: the word and character TF-IDF baselines. Matthew Gordy: the SM80 rafts, HingMBERT 1B and 2B, the
+pipeline and the plan page. Medini Patil: the ten rule-based edit functions and the natural denormalization function.
+Samruddhi Saoji: the natural normalization function. Shail Shah: the dataset loaders, the data-cleaning audit and the
+panel analysis. Vaibhav Shah: the rule-based normalization function. Vraj Patel: the rule-based denormalization
+function. Five Hindi-speaking panelists: the panel labels for H4.
