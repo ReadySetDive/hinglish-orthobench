@@ -5,7 +5,6 @@ __pycache__/
 .claude/
 # data is never committed; data/_raw.py downloads it on first use
 data/raw/*
-!data/raw/.gitkeep
 results/*/checkpoints/
 models/weights/
 *.safetensors
@@ -15,3 +14,5 @@ results
 slurm-*.out
 data/panel/
 .cache/
+docs/.$*.bkp
+docs/.$*.dtmp
