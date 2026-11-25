@@ -1,6 +1,7 @@
 """The two baselines, word TF-IDF and character TF-IDF (models/tfidf.py), fitted on the original train set (none-train; C chosen on
-dev) and scored on every original dev tweet and every dev swap, the text read as every model reads it. One model each,
-no seed. The logits logged are log-probabilities: their softmax is the model's probabilities.
+dev) and scored on every original dev tweet and every dev swap. One model each, no seed.
+They read a tweet as its tokens joined by single spaces, not the encoders' text(), as models/tfidf.py's main() and the earlier runs did.
+The logits logged are log-probabilities: their softmax is the model's probabilities.
 Needs about 11 GB of RAM and about 7 minutes.
 
 Reads   SentiMix train and dev, results/pipeline/dev/swaps.jsonl
@@ -18,16 +19,26 @@ import numpy as np
 
 from data import load_sentimix
 from models.tfidf import CharTfidf, WordTfidf
-from pipeline.slots import text
+from pipeline.slots import respelled
 
 train, dev = load_sentimix("train"), load_sentimix("dev")
 swaps = [json.loads(line) for line in open("results/pipeline/dev/swaps.jsonl", encoding="utf-8")]
+dev_toks = {tweet["id"]: tweet["toks"] for tweet in dev}
+
+
+def swapped_toks(swap):
+    """The tweet's tokens with the swap's token respelled; a removed word leaves only its punctuation, if it has any."""
+    toks, position = dev_toks[swap["tweet_id"]], swap["position"]
+    token_after = respelled(toks[position], swap["after"])
+    return toks[:position] + ([token_after] if token_after else []) + toks[position + 1:]
+
+
 os.makedirs("results/pipeline/logs", exist_ok=True)
 for model_name, model in (("word-tfidf", WordTfidf()), ("character-tfidf", CharTfidf())):
-    model.fit([text(tweet["toks"]) for tweet in train], [tweet["label"] for tweet in train],
-              [text(tweet["toks"]) for tweet in dev], [tweet["label"] for tweet in dev])
-    originals = np.log(model.predict_proba([text(tweet["toks"]) for tweet in dev])).tolist()
-    swapped = np.log(model.predict_proba([swap["text"] for swap in swaps])).tolist()
+    model.fit([" ".join(tweet["toks"]) for tweet in train], [tweet["label"] for tweet in train],
+              [" ".join(tweet["toks"]) for tweet in dev], [tweet["label"] for tweet in dev])
+    originals = np.log(model.predict_proba([" ".join(tweet["toks"]) for tweet in dev])).tolist()
+    swapped = np.log(model.predict_proba([" ".join(swapped_toks(swap)) for swap in swaps])).tolist()
     with gzip.open(f"results/pipeline/logs/{model_name}__none-train.jsonl.gz", "wt", encoding="utf-8", newline="\n") as log:
         log.writelines(json.dumps({"tweet_id": tweet["id"], "swap": None, "logits": logits}) + "\n"
                        for tweet, logits in zip(dev, originals))

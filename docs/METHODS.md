@@ -122,7 +122,7 @@ followed by `t`, `s`, `re`, `ve`, `ll`, `d` or `m`. The test uses SentiMix's tag
 was read when the rafts were built. Dev set: 25,315 slots in 2,784 of 3,000 tweets. Train: 115,195 slots in 12,854 of
 14,000 tweets.
 
-**Text a model reads.** Every model reads `text()`: the tokens rejoined as written (URLs, mentions, hashtags and
+**Text a model reads.** Every encoder reads `text()` (the TF-IDF baselines read the tokens joined by spaces, below): the tokens rejoined as written (URLs, mentions, hashtags and
 contractions put back together, no space before closing punctuation). A respelled word keeps its capitalization (all
 capitals for an all-capitals word of two or more letters, a capital first letter, otherwise lowercase) and the punctuation around it.
 
@@ -167,9 +167,10 @@ the forward pass, tweets cut at 128 pieces. No checkpoint selection: the model a
 set and test set are never read. The seed (1 to 5) is set before the model is built, so it draws the head's initial
 weights, and is the Trainer's seed.
 
-**TF-IDF baselines** (`pipeline/tfidf.py`, `models/tfidf.py`): fitted on the original train set as `text()` gives it
-(the rejoined tweet text, as the encoders read it), and scored on the same text of every original dev tweet and every
-swap. Word TF-IDF: lowercase, tokens split on whitespace, unigrams and bigrams. Character TF-IDF: `char_wb` 2- to
+**TF-IDF baselines** (`pipeline/tfidf.py`, `models/tfidf.py`): fitted on the original train set as each tweet's tokens joined
+by single spaces (as `models/tfidf.py`'s `main()` and the earlier runs fed them, not the encoders' `text()`), and scored on
+the same text of every original dev tweet and every swap: the tweet's tokens with the swapped token respelled, or, for word
+removed, with the token replaced by its punctuation or left out if it has none. Word TF-IDF: lowercase, tokens split on whitespace, unigrams and bigrams. Character TF-IDF: `char_wb` 2- to
 5-grams, lowercase. Both: `min_df` 2, sublinear TF, logistic regression (lbfgs, 2,000 iterations, random state 544), C
 chosen from 0.5, 1 and 2 by dev-set macro-F1, then refitted. One model each, no seed.
 
@@ -303,8 +304,7 @@ From a comparison with the earlier runs (its files are not in this repo), for th
   LD within 3.3e-4; 3 flips differ out of 5,005,020 natural pairs, all near-ties within 1e-6.
 - Slots differ slightly: the pipeline excludes slots before a contraction and after a token ending in `#`, and
   includes 3 tweets the earlier runs skipped (25,315 slots in 2,784 tweets against 25,308 in 2,785).
-- The TF-IDF baselines now read the rejoined tweet text, not the tokens joined by spaces, so their outputs differ by
-  design.
+- The TF-IDF baselines read the tokens joined by spaces, the earlier runs' input, so their outputs match the earlier runs.
 - Rule-based swaps and random-letter draws differ from the earlier runs by design, the 40 denormalized-training runs
   are new, and none of them was compared.
 
