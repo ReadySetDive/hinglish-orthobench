@@ -1,5 +1,8 @@
 # Handoff
 
+This note describes the project as of November 10, 2026. The current method and results are in `docs/METHODS.md` and
+`docs/plan.html`.
+
 Where the project stands, following `docs/research-plan.drawio`. The green boxes are done or under way; this covers
 those first. One point = 0.01 macro-F1. All model selection used the dev set.
 
@@ -8,6 +11,8 @@ those first. One point = 0.01 macro-F1. All model selection used the dev set.
 ### Training recipe and models
 
 Five models: word TF-IDF, character TF-IDF, mmBERT-base, HingMBERT (ours) and HingRoBERTa. HingBERT was dropped.
+(Since then, November 2026: the pipeline uses six: word TF-IDF, character TF-IDF, mmBERT-base, HingMBERT 1B,
+HingMBERT 2B (ours) and HingRoBERTa.)
 `python -m harness` trains and scores them; results land in `results/runs/`.
 
 ### Cleaning the training data with confident learning
@@ -35,6 +40,8 @@ their reasons in `rafts/rules.md`.
   (`maa maan ma`). Some frequent words have no raft (`ko ka ye jo tha tu`).
 - `python -m rafts.build` writes `results/rafts/rafts.json`. `python -m rafts.screen` writes a review page,
   `results/rafts/screen.html`, for a Hindi speaker to check the rafts and try other rules.
+- (Since then, November 2026: the pipeline uses the 3,155 SM80 rafts at `data/raw/sm80/rafts.json`; how they are
+  built is in `docs/raft-story.html`.)
 
 ### How much spelling varies in SentiMix already
 
@@ -56,8 +63,8 @@ Every raft word in dev set to its most common spelling, then to its rarest spell
 | mmBERT-base | -0.2 points | -1.4 points | 11.8% |
 
 Only the mmBERT-base drop is clearly above noise. The rule-based edits in `variants/denormalization_rule_based.py`
-can produce only 45% of the less common spellings SentiMix writers use; they miss short forms like `k`, `h`, `kr`,
-`pr`, added n (`kyun`, `mein`) and swaps like `ph`/`f`, `w`/`v`.
+cover 45% of the less common spellings SentiMix writers use; not covered: short forms like `k`, `h`, `kr`, `pr`,
+added n (`kyun`, `mein`) and swaps like `ph`/`f`, `w`/`v`.
 
 ### Test set
 
@@ -65,6 +72,9 @@ The harness scores five versions of the test set. The midterm grid (original tra
 The cleaned models have not been scored on test yet.
 
 ## Not done
+
+(Since then, November 2026: the panel work is finished, and the remaining work is organized by the five hypotheses,
+H1 to H5, in `docs/METHODS.md` and `docs/plan.html`.)
 
 - Panel validation (red box).
 - The dose-response sweep of natural and rule-based variants, with the normal rate marked.
