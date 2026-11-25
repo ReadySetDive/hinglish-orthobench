@@ -2,11 +2,11 @@
 head, full fine-tuning, 3 epochs, batch 32, linear schedule with warmup over the first 10% of steps, weight decay 0.01,
 the model after the last epoch kept. Dev and test are never read here. Needs a GPU.
 
-MODEL           model            base checkpoint                    learning rate
-mmbert-base     mmBERT-base      jhu-clsp/mmBERT-base               5e-5
-hingmbert-1b    HingMBERT 1B     models/weights/hingmbert-1b        5e-5
-hingmbert-2b    HingMBERT 2B     hinglish-orthobench/hing-mmbert    5e-5
-hingroberta     HingRoBERTa      l3cube-pune/hing-roberta           2e-5
+MODEL           model            base checkpoint                     learning rate
+mmbert-base     mmBERT-base      jhu-clsp/mmBERT-base                5e-5
+hingmbert-1b    HingMBERT 1B     hinglish-orthobench/hing-mmbert-1b  5e-5
+hingmbert-2b    HingMBERT 2B     hinglish-orthobench/hing-mmbert     5e-5
+hingroberta     HingRoBERTa      l3cube-pune/hing-roberta            2e-5
 HingMBERT 1B and 2B are mmBERT-base with MLM on ~1B and ~2B tokens of L3Cube-HingCorpus; HingMBERT 2B = HingMBERT (ours).
 
 TRAINING        none-train (the original train set), denorm-att-train or denorm-rule-train (from pipeline.denorm_train,
@@ -19,7 +19,6 @@ Writes  results/pipeline/models/MODEL__TRAINING__sSEED/    weights and tokenizer
 """
 
 import json
-import os
 import sys
 
 import torch
@@ -36,13 +35,12 @@ from data import LABELS, load_sentimix
 from pipeline.slots import MAX_LEN, text
 
 MODELS = {"mmbert-base": ("jhu-clsp/mmBERT-base", 5e-5),
-          "hingmbert-1b": ("models/weights/hingmbert-1b", 5e-5),
+          "hingmbert-1b": ("hinglish-orthobench/hing-mmbert-1b", 5e-5),
           "hingmbert-2b": ("hinglish-orthobench/hing-mmbert", 5e-5),
           "hingroberta": ("l3cube-pune/hing-roberta", 2e-5)}
 
 model_name, training, seed = sys.argv[1], sys.argv[2], int(sys.argv[3])
 checkpoint, learning_rate = MODELS[model_name]
-assert model_name != "hingmbert-1b" or os.path.isdir(checkpoint), f"{checkpoint} missing: fetch it from hinglish-orthobench/sentimix-swaps"
 
 train = load_sentimix("train")
 if training == "none-train":

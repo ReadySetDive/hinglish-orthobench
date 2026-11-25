@@ -1,21 +1,25 @@
 """The SM80 rafts, the slots of a tweet, and the text of a tweet with words respelled. Used by the other steps; not run
 on its own.
 
-A raft is one Hindi word with every romanized spelling of it in SentiMix (data/raw/sm80/rafts.json, 3,155 rafts).
+A raft is one Hindi word with the spellings (Roman letters) of it in SentiMix that pass the SM80 rule
+(data/raw/sm80/rafts.json, 3,155 rafts, downloaded on first use).
 A slot is a Hin-tagged token whose word, lowercased and stripped of the punctuation around it, is a spelling in a raft;
 not part of a mention, hashtag or contraction: not after @, #, _ or an apostrophe, nor after a token ending in @ or #
 (".#"), nor before an apostrophe and a contraction ending, which text() joins into one word ("that ’ s").
-Every model reads a tweet as text(): its tokens rejoined as the tweet was written. The encoders read at most MAX_LEN pieces.
+Every encoder reads a tweet as text(): its tokens rejoined as the tweet was written (the TF-IDF baselines read the tokens
+joined by spaces, pipeline.tfidf). The encoders read at most MAX_LEN pieces.
 """
 
 import json
 import re
 import string
 
+from data._raw import sm80_rafts_path
+
 MAX_LEN = 128   # fine-tuning and scoring must cut a tweet at the same length
 
 raft_mates = {}     # spelling -> the other spellings of its raft
-for raft in json.load(open("data/raw/sm80/rafts.json", encoding="utf-8")):
+for raft in json.load(open(sm80_rafts_path(), encoding="utf-8")):
     for spelling in raft["spellings"]:
         assert spelling not in raft_mates, spelling
         raft_mates[spelling] = [other for other in raft["spellings"] if other != spelling]

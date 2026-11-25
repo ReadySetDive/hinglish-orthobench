@@ -1,8 +1,8 @@
 """The published datasets, read straight with the minimum corrections. @matt.
 Downloads into data/raw/ on first use (SentiMix from the Hugging Face re-upload of the original CoNLL files,
 hinglishNorm from its GitHub repo, about 11 MB; HingCorpus from the team's Hub mirror, 2.5 GB, and Dakshina's Hindi
-lexicons from Google's release, only pulled when something asks for them). The fallback data/__init__.py uses
-until data.loaders is implemented; also importable from data.loaders as a starting point."""
+lexicons from Google's release, only pulled when something asks for them; the SM80 rafts from the team's public
+dataset, 0.3 MB). The raw loaders that data.loaders builds on."""
 
 import ast
 import json
@@ -21,6 +21,7 @@ _DK = "dakshina_dataset_v1.0/hi/lexicons/hi.translit.sampled.{}.tsv"
 _URL = {"sentimix": "https://huggingface.co/datasets/RTT1/SentiMix/resolve/main/",
         "hinglishnorm": "https://raw.githubusercontent.com/piyushmakhija5/hinglishNorm/master/dataset/",
         "hingcorpus": "https://huggingface.co/datasets/hinglish-orthobench/HingCorpus/resolve/main/",
+        "sm80": "https://huggingface.co/datasets/hinglish-orthobench/sm80-rafts/resolve/main/",
         "dakshina": "https://storage.googleapis.com/gresearch/dakshina/"}
 
 
@@ -87,6 +88,11 @@ def load_dakshina_lexicon() -> list[tuple[str, str, int]]:
 def hingcorpus_path() -> Path:
     """The L3Cube-HingCorpus (roman) tarball, 2.5 GB, CC BY-NC-SA 4.0. Never extracted: read it with load_hingcorpus."""
     return _file("hingcorpus", "L3Cube-HingCorpus_roman.tar.gz")
+
+
+def sm80_rafts_path() -> Path:
+    """data/raw/sm80/rafts.json: the 3,155 SM80 rafts, each a Devanagari word and its spellings' counts."""
+    return _file("sm80", "rafts.json")
 
 
 def load_hingcorpus(split: Literal["train", "validation"] = "train") -> Iterator[str]:

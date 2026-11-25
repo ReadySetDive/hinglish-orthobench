@@ -1,12 +1,12 @@
-"""The measures and the H1, H2 and H3 tables, in DuckDB SQL, from the swap list and the scoring logs.
+"""The measures and the H1, H2, H3 and H5 tables, in DuckDB SQL, from the swap list and the scoring logs.
 
 score       softmax of the three logits
 lead        a label's score minus the larger of the other two scores
 LD          lead after minus lead before, of the label the model chose on the original tweet
 flip        the label chosen after differs from the one chosen before
-wipe-out LD of a slot = mean of (LD with the word removed, mean LD over its random-letter draws)
-LDR         sum of LD over a set of swaps / sum of wipe-out LD at those swaps' slots, pooled over seeds; a slot without a
-            wipe-out LD (no random-letter draw: see pipeline.swaps) is left out of both sums
+erasure LD of a slot = mean of (LD with the word removed, mean LD over its random-letter draws)
+LDR         sum of LD over a set of swaps / sum of erasure LD at those swaps' slots, pooled over seeds; a slot without a
+            erasure LD (no random-letter draw: see pipeline.swaps) is left out of both sums
 macro-F1 lost to one swap: over the 2,784 dev tweets that have a slot, macro-F1 on the original tweets minus macro-F1
             when each tweet gets one random swap of the kind. A tweet's chance of each label is the mean over its slots
             of the mean over a slot's swaps of that kind, and macro-F1 is computed from those expected counts. A tweet with
@@ -54,6 +54,7 @@ import os
 import duckdb
 
 from data import LABELS, load_sentimix
+from data._raw import sm80_rafts_path
 
 # DuckDB's default memory limit is 80% of the machine's RAM, which on a shared machine takes every other process down
 # with it. Past the limit, joins and aggregates spill to results/pipeline/pipeline.duckdb.tmp (DuckDB's default).
@@ -231,7 +232,7 @@ database.execute("""CREATE OR REPLACE TABLE h3_by_training AS
 
 database.execute("CREATE OR REPLACE TABLE spelling_counts (spelling VARCHAR, count INTEGER)")
 database.executemany("INSERT INTO spelling_counts VALUES (?, ?)",
-                     [spelling_count for raft in json.load(open("data/raw/sm80/rafts.json", encoding="utf-8"))
+                     [spelling_count for raft in json.load(open(sm80_rafts_path(), encoding="utf-8"))
                       for spelling_count in raft["spellings"].items()])
 for log_path in sorted(glob.glob("results/pipeline/logs/layer-cosine/*.parquet")):
     log_rows = database.execute(f"SELECT count(*) FROM read_parquet('{log_path}')").fetchone()[0]
@@ -310,7 +311,7 @@ database.execute(f"""CREATE OR REPLACE TABLE h5_by_kind_group AS
     FROM over_slots o JOIN per_seed s USING (model, kind_group, layer) GROUP BY ALL ORDER BY model, kind_group, layer""")
 
 tweets_with_a_slot = database.execute("SELECT count(DISTINCT tweet_id) FROM swaps").fetchone()[0]
-LDR_HEADER = "LDR (sum of LD / sum of wipe-out LD, over swaps and seeds)"
+LDR_HEADER = "LDR (sum of LD / sum of erasure LD, over swaps and seeds)"
 HEADERS = {
     "h1_loss_by_kind": (
         f"H1. Per model and kind of change, none-train runs, over the {tweets_with_a_slot:,} dev tweets that have a slot. "
