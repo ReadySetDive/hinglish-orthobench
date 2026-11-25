@@ -2,7 +2,7 @@
 dev) and scored on every original dev tweet and every dev swap. One model each, no seed.
 They read a tweet as its tokens joined by single spaces, not the encoders' text(), as models/tfidf.py's main() and the earlier runs did.
 The logits logged are log-probabilities: their softmax is the model's probabilities.
-Needs about 11 GB of RAM and about 7 minutes.
+Needs about 12.8 GiB of RAM at peak and about 7 minutes.
 
 Reads   SentiMix train and dev, results/pipeline/dev/swaps.jsonl
 Writes  results/pipeline/logs/word-tfidf__none-train.jsonl.gz, character-tfidf__none-train.jsonl.gz

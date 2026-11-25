@@ -3,7 +3,7 @@
 natural         one swap per other spelling in the word's raft
 rule-based      each of Medini's ten noise_* functions (variants/spelling_noise.py) called 100 times on the word;
                 the first 10 distinct respellings that differ from the word are kept (fewer where the function has fewer)
-wipe-out probes "word removed": the word taken out, the punctuation around it kept; "random letters": 16 draws of the
+erasure probes  "word removed": the word taken out, the punctuation around it kept; "random letters": 16 draws of the
                 word's length, letters weighted by their frequency in train's Hin-tagged tokens, never the word, a
                 spelling of the slot's other swaps, or an earlier draw
 `random` (also what variants/spelling_noise.py draws from) is seeded once, below.
