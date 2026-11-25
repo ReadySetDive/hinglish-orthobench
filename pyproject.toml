@@ -4,6 +4,9 @@ version = "0.0.1"
 description = "Robustness of Hinglish sentiment classification to real spelling variation (USC CSCI 544, Fall 2026)"
 requires-python = ">=3.11"
 dependencies = [
+    "accelerate>=1.0",
+    "duckdb>=1.1",
+    "matplotlib>=3.8",
     "numpy>=1.26",
     "pandas>=3.1.0",
     "scikit-learn>=1.4",
@@ -25,4 +28,4 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["data", "harness", "models", "panel", "variants"]
+packages = ["data", "harness", "models", "panel", "pipeline", "variants"]

@@ -14,3 +14,4 @@ models/weights/
 results
 slurm-*.out
 data/panel/
+.cache/
