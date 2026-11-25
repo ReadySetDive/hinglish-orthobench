@@ -1,0 +1,1130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Phones get the desktop layout, zoomed out to fit and pinch-zoomable; 1200 = body min-width below. -->
+<meta name="viewport" content="width=1200">
+<title>Hinglish spelling noise: the plan</title>
+<!-- Set before first paint, so the hidden-until-chosen panels never flash open; without JavaScript everything shows. -->
+<script>document.documentElement.classList.add("js")</script>
+<style>
+:root{
+  --bg:#f7f7f5; --card:#ffffff; --band:#efeff0; --ink:#1c1c1f; --muted:#56565c; --line:#8c8c93; --faint:#d6d6da;
+  --accent:#1f5fd6; --accent-bg:#e6eeff;
+  --tech:#6a3fb5; --tech-bg:#f3eefb;
+  --done:#1d7a46; --prog:#a35c00; --todo:#5f5f66;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --gap:20px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121214; --card:#1d1e22; --band:#26272c; --ink:#e6e6e6; --muted:#a9a9b0; --line:#7a7a82; --faint:#3a3b41;
+  --accent:#7fa8ff; --accent-bg:#1f2a44;
+  --tech:#c7a6ff; --tech-bg:#28233a;
+  --done:#5fcf8c; --prog:#f0a63c; --todo:#a9a9b0;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+/* flow-root keeps main's negative bottom margin (see fitHeight) inside body, so body's own box shrinks with it */
+body{display:flow-root;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+/* the design width: narrower screens and frames get this layout shrunk to fit and zoomable (see setScale), never a narrow one.
+   main is scaled, not body, so the popover and the zoom buttons stay outside the transform: full size and truly fixed. */
+main{min-width:1200px;max-width:1400px;margin:0 auto;padding:32px 24px 64px;transform-origin:0 0}
+/* the browser keeps scrolling; the pinch is left to the page */
+html.zoomable{touch-action:pan-x pan-y}
+#zoom{position:fixed;right:12px;bottom:12px;z-index:30;display:flex;gap:6px;padding:6px;background:var(--card);border:1.5px solid var(--line);border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#zoom[hidden]{display:none}
+#zoom.top{bottom:auto;top:12px}
+/* outside main, like the zoom buttons, so it stays full size in a shrunk page */
+#frame-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;background:var(--accent-bg);color:var(--ink);border-bottom:1.5px solid var(--accent);font-size:15px}
+#frame-bar[hidden]{display:none}
+#frame-bar span{flex:1 1 14em}
+#zoom button,#frame-bar a,#frame-bar button{font:inherit;font-size:15px;font-weight:700;color:var(--accent);background:var(--card);border:1.5px solid var(--faint);border-radius:6px;min-width:44px;min-height:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer}
+h1{font-size:31px;line-height:1.15;margin:0 0 4px}
+h2{font-size:25px;margin:32px 0 8px}
+h3{font-size:20px;margin:0}
+p{margin:0 0 8px;max-width:68ch}
+a{color:var(--accent)}
+.asof{color:var(--muted);margin-bottom:16px}
+.case{font-size:17px}
+/* a Hindi word (Devanagari) always sits in this chip and a spelling (Roman letters) is always monospace, so the two never read alike */
+.deva{font-family:"Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,sans-serif;font-weight:600;background:var(--band);border:1px solid var(--faint);border-radius:4px;padding:0 4px}
+.sp{font-family:var(--mono);font-size:.95em}
+code,.mono{font-family:var(--mono);font-size:.9em}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* status: word + shape, never colour alone */
+.st{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.st::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;flex:none}
+.st.s-done{color:var(--done)} .st.s-done::before{background:currentColor}
+.st.s-prog{color:var(--prog)} .st.s-prog::before{background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.st.s-todo{color:var(--todo)}
+.st small{font-weight:400;color:var(--muted)}
+
+/* ---------- terms strip ---------- */
+.terms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:8px 0 16px;max-width:1000px}
+.terms div{background:var(--card);border:1.5px solid var(--faint);border-radius:10px;padding:12px 14px;font-size:14.5px}
+.terms b.k{display:block;font-size:16px}
+.terms .tw{font-family:var(--mono);font-size:13px;display:block;margin:4px 0}
+.terms .muted{color:var(--muted);display:block;margin-top:4px}
+.slot-word{background:var(--accent-bg);border-radius:3px;padding:0 2px;font-weight:700}
+.slot-word.gone{text-decoration:line-through;font-weight:400}
+.howto{color:var(--muted);margin-bottom:16px}
+
+/* ---------- the map ---------- */
+
+.map{display:grid;grid-template-columns:88px 22px minmax(0,1.1fr) minmax(0,.7fr) minmax(0,1.2fr) minmax(0,1fr);column-gap:var(--gap)}
+.map > *{grid-column:var(--c);grid-row:var(--r)}
+.map > .lbl{grid-column:1;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding-top:10px}
+
+/* a cell holds one node; its line runs on down to the next arrow, so short nodes stay connected */
+.cell{display:flex;flex-direction:column;min-width:0}
+.cell.go::after{content:"";flex:1;width:2px;align-self:center;background:var(--line)}
+.n{background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.3;position:relative;min-width:0}
+.n > .st{position:absolute;top:8px;right:10px}
+.n.flow > .st{position:static;margin-top:4px}
+.n .t{font-weight:700;display:block}
+.n:has(> .st) > .t{padding-right:64px}
+.n:has(> .st.s-prog) > .t{padding-right:96px}
+.n .c{font-size:19px;font-weight:700;display:block;margin-top:2px}
+.n .c small{font-size:13px;font-weight:400;color:var(--muted)}
+.n .x{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}
+.n .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-top:1px solid var(--faint);padding-top:5px;margin-top:5px;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
+.chip{font-size:12.5px;border:1.5px solid var(--faint);border-radius:12px;padding:0 8px;background:var(--card)}
+.group{background:var(--band);border-radius:10px;padding:8px;display:grid;gap:8px;position:relative}
+.group > .gt{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:0 4px}
+.group > .st{position:absolute;top:8px;right:10px}
+.group > .gx{font-size:12.5px;color:var(--muted);padding:0 4px;margin-top:-6px}
+.kind{background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px}
+.kind .kc{font-weight:700;margin:0 6px}
+.kind .demo{margin:0 0 0 4px;min-height:40px;padding:3px 10px}
+.terms a:not(.term),.n a:not(.term){display:inline-block;padding:10px 0;margin:-10px 0}
+.kind .x{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.n .row{flex-wrap:wrap}
+
+.demo{font:inherit;font-family:var(--mono);font-size:12.5px;color:var(--ink);background:var(--card);border:1.5px solid var(--faint);border-radius:6px;padding:6px 8px;margin:6px 6px 0 0;cursor:pointer;min-height:40px}
+.demo[aria-pressed=true]{border-color:var(--accent);background:var(--accent-bg)}
+.band{background:var(--band);display:flex;gap:16px}
+.band > div{flex:1;position:relative}
+.band .main > .st,.band .side > .st{position:absolute;top:0;right:0}
+.band .main > .t,.band .side > .t{padding-right:96px}
+.band > .side{flex:0 0 calc((100% - 3 * var(--gap)) / 4.2);border-left:1.5px solid var(--faint);padding-left:12px}
+/* the hypothesis end nodes are the page's one way to choose: they must read as buttons */
+.end{font:inherit;text-align:left;cursor:pointer;color:var(--ink);width:100%;min-height:56px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 10px;border:2px solid var(--accent);background:var(--accent-bg);box-shadow:0 2px 0 var(--accent);transition:background .12s,transform .12s}
+.end .t{font-size:19px;color:var(--accent)}
+.end .x{margin:0}
+.end .open{grid-column:1 / -1;font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap}
+.end .open::after{content:" ▾"}
+.end:hover{background:var(--card);transform:translateY(-1px)}
+.end:active{transform:translateY(1px);box-shadow:none}
+.end[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+.end[aria-pressed=true] .t,.end[aria-pressed=true] .open,.end[aria-pressed=true] .x,.end[aria-pressed=true] .st{color:var(--bg)}
+.end[aria-pressed=true] .open::after{content:" ▴"}
+.n.end > .st{position:static}
+/* until a hypothesis has been opened, the row breathes slowly to show it can be clicked; a shadow, so nothing moves */
+@keyframes beckon{50%{box-shadow:0 2px 0 var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 22%,transparent)}}
+@media (prefers-reduced-motion:no-preference){.js body:not([data-seen]) .end{animation:beckon 2.6s ease-in-out infinite}}
+html:not(.js) .end .open{display:none}
+.n.end > .t{padding-right:0}
+.fig details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;color:var(--accent);font-weight:600}
+.hint{font-size:12px;color:var(--accent);font-weight:700;text-transform:none;letter-spacing:0;display:block;margin-top:4px}
+
+/* the swap method: defined once, its arrows run sideways into the two steps that apply it */
+/* a technique, not data: its own quiet violet, clear of the accent (lit paths), status and model colours */
+.n.method{border:2px solid var(--tech);border-left-width:6px;background:var(--tech-bg)}
+.method .eyebrow{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--tech)}
+.method ul{margin:4px 0 0;padding-left:16px;font-size:13px}
+.method li{margin:2px 0}
+.method .uses{display:block;font-size:12.5px;color:var(--muted);margin-top:6px}
+.toggle,.n a.story{font:inherit;font-size:13.5px;font-weight:700;color:var(--accent);background:var(--card);border:1.5px solid var(--accent);border-radius:6px;min-height:44px;padding:0 10px;margin-top:8px;cursor:pointer;width:100%}
+/* a link to another page, dressed as the node's button; it beats .n a's tap padding, and its arrow needs the room of narrower sides */
+.n a.story{display:flex;align-items:center;justify-content:center;text-align:center;margin:8px 0 0;padding:0 6px;text-decoration:none}
+.toggle[aria-expanded=true]{background:var(--accent);color:var(--bg)}
+.example{background:var(--card);border:2px solid var(--accent);border-radius:10px;padding:12px 16px;margin:8px 0;font-size:14px;position:relative;z-index:1}
+.js .example[hidden]{display:none}
+html:not(.js) .example{display:block}
+.example .tw{font-family:var(--mono);font-size:14px;margin:4px 0 8px}
+.example dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:0}
+.example dt{font-weight:700;padding-top:9px}
+.example dd{margin:0}
+.example .demo{margin:2px 4px 2px 0}
+.example .demo small{font-family:system-ui,sans-serif;color:var(--muted);margin-left:4px}
+.example .x{color:var(--muted);font-size:13px;display:block;margin-top:4px}
+.close{font:inherit;font-size:13px;font-weight:600;color:var(--accent);background:none;border:1.5px solid var(--faint);border-radius:6px;min-height:44px;padding:0 12px;cursor:pointer}
+html:not(.js) .close,html:not(.js) .toggle{display:none}
+.example .close{position:absolute;top:8px;right:8px}
+
+/* arrows: straight down, or one right-angle turn, so none can cross */
+.ar{position:relative;min-height:30px;display:flex;justify-content:center}
+.ar::before{content:"";width:2px;background:var(--line);height:calc(100% - 7px)}
+.ar::after{content:"";position:absolute;bottom:0;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top:7px solid var(--line);border-bottom:0}
+.ar span{position:absolute;top:50%;left:calc(50% + 8px);transform:translateY(-50%);font-size:12px;color:var(--muted);line-height:1.15;white-space:nowrap}
+.elbow,.elbin,.harr{position:relative}
+.elbow::before{content:"";position:absolute;left:calc(50% - 1px);right:calc(-1 * var(--gap));top:34px;bottom:0;border-left:2px solid var(--line);border-top:2px solid var(--line)}
+.rail::before{height:100%}
+.rail::after{display:none}
+.rail span{left:50%;top:50%;transform:translate(-50%,-50%) rotate(180deg);writing-mode:vertical-rl;background:var(--bg);padding:6px 0}
+.elbin::before{content:"";position:absolute;left:calc(50% - 1px);right:calc(-1 * var(--gap) + 7px);top:0;height:34px;border-left:2px solid var(--line);border-bottom:2px solid var(--line)}
+.elbin::after{content:"";position:absolute;right:calc(-1 * var(--gap));top:28px;border:6px solid transparent;border-left:7px solid var(--line);border-right:0}
+.harr{align-self:start;margin-top:40px;height:2px;width:var(--gap);background:var(--line)}
+.harr.l{justify-self:start;margin-left:calc(-1 * var(--gap))}
+.harr.r{justify-self:end;margin-right:calc(-1 * var(--gap))}
+.harr.l::after,.harr.r::after{content:"";position:absolute;top:-5px;border:6px solid transparent}
+.harr.l::after{left:-2px;border-right:7px solid var(--line);border-left:0}
+.harr.r::after{right:-2px;border-left:7px solid var(--line);border-right:0}
+
+.devlow{display:grid;grid-template-rows:subgrid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--gap)}
+.devlow > *{grid-column:var(--a) / var(--b);grid-row:var(--s)}
+/* one node feeds two arrows: its line drops from the middle into a bar that reaches both arrows' columns */
+.cell.fork::after{align-self:stretch;width:auto;margin:0 calc((100% - var(--gap)) / 4);background:linear-gradient(var(--line),var(--line)) center / 2px 100% no-repeat;border-bottom:2px solid var(--line)}
+body[data-h] .cell.fork.on::after{background:linear-gradient(var(--accent),var(--accent)) center / 2px 100% no-repeat;border-bottom-color:var(--accent)}
+
+/* path highlight: dim borders and arrows, never text below readable contrast */
+body[data-h] .hp:not(.on) .n,body[data-h] .group.hp:not(.on){border-color:var(--faint);background:transparent}
+body[data-h] .hp:not(.on) .st{filter:grayscale(1);opacity:.7}
+body[data-h] .ar.hp:not(.on),body[data-h] .elbow.hp:not(.on),body[data-h] .elbin.hp:not(.on),body[data-h] .harr.hp:not(.on),body[data-h] .cell.hp:not(.on)::after{opacity:.3}
+body[data-h] .cell.hp.on > .n{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+body[data-h] .group.hp.on{box-shadow:0 0 0 2px var(--accent)}
+body[data-h] .chip.on{border-color:var(--accent);background:var(--accent-bg)}
+body[data-h] .ar.on::before,body[data-h] .cell.on::after,body[data-h] .harr.on{background:var(--accent)}
+body[data-h] .ar.on::after{border-top-color:var(--accent)}
+body[data-h] .elbow.on::before,body[data-h] .elbin.on::before{border-color:var(--accent)}
+body[data-h] .elbin.on::after,body[data-h] .harr.r.on::after{border-left-color:var(--accent)}
+body[data-h] .harr.l.on::after{border-right-color:var(--accent)}
+.hp,.hp .n{transition:opacity .18s ease var(--delay,0ms),border-color .18s ease var(--delay,0ms)}
+@media (prefers-reduced-motion:reduce){.hp,.hp .n{transition:none}}
+/* unchosen hypothesis buttons keep their button look while a path is lit */
+body[data-h] .hp:not(.on) .n.end{border-color:var(--accent);background:var(--accent-bg)}
+
+/* ---------- definitions ---------- */
+/* terms: quiet at rest (a dotted underline), a popover on click; the Definitions section is their one source */
+a.term{color:inherit;text-decoration:underline dotted var(--line);text-decoration-thickness:1.5px;text-underline-offset:3px;cursor:pointer}
+a.term:hover,a.term[aria-expanded=true]{text-decoration-color:var(--accent);text-decoration-style:solid;color:var(--accent)}
+#pop{position:absolute;z-index:20;width:min(360px,calc(100vw - 24px));background:var(--card);color:var(--ink);border:1.5px solid var(--accent);border-radius:8px;padding:10px 12px;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+#pop[hidden]{display:none}
+#pop b{display:block;margin-bottom:4px}
+.measures{font-size:16px}
+.defs{columns:2;column-gap:40px;margin-top:16px}
+.defs-group{break-inside:avoid;margin-bottom:20px}
+.defs h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 6px}
+/* one term column width for every group, so the definitions line up down the section */
+.defs dl{display:grid;grid-template-columns:10.5em minmax(0,1fr);gap:6px 14px;font-size:14.5px;margin:0}
+.defs dt{font-weight:700;scroll-margin-top:16px}
+.defs dd{margin:0}
+.defs dt:target,.defs dt:target + dd{background:var(--accent-bg)}
+/* a flex summary loses the browser's disclosure triangle, so it is drawn back */
+.fig details summary::before{content:"▸";margin-right:6px}
+.fig details[open] summary::before{content:"▾"}
+/* a measure is flagged by a word in a box, so it never rests on colour alone */
+.tag{display:inline-block;font-size:11px;font-weight:700;line-height:1.3;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border:1.5px solid currentColor;border-radius:4px;padding:0 4px;vertical-align:2px;white-space:nowrap}
+#pop .more{display:block;margin-top:6px;font-size:13px;font-weight:600}
+/* a measure's plain closing part: its own line, so it reads as a summary in the section and in the popover */
+.short{display:block;margin-top:4px}
+.short-label{font-weight:700}
+
+/* a hypothesis's result: a word in a box, beside the Result label and on its button, so it never rests on colour alone */
+.verdict{display:inline-block;font-size:12.5px;font-weight:700;line-height:1.3;text-transform:none;letter-spacing:0;color:var(--ink);border:1.5px solid currentColor;border-radius:4px;padding:0 4px;white-space:nowrap}
+.rows dt .verdict{display:block;width:max-content;margin-top:4px}
+/* on its own line in the buttons: the three narrow ones have no room beside the name and Done */
+/* only H3 carries a word; it sits on the name line so H3 keeps the other buttons' two lines */
+.end:has(> .verdict){grid-template-columns:auto auto 1fr}
+.end > .verdict{justify-self:start;color:var(--accent)}
+.end[aria-pressed=true] > .verdict{color:var(--bg)}
+.key{font-size:13.5px;color:var(--muted);margin:12px 0 0;max-width:none}
+
+/* ---------- hypothesis cards: identical layout ---------- */
+.cards{display:grid;gap:16px;margin-top:16px}
+.js .card:not(.on){display:none}
+.cards-hint{margin-top:16px;background:var(--card);border:1.5px dashed var(--accent);border-radius:10px;padding:14px 18px;color:var(--accent);font-weight:600;max-width:none}
+html:not(.js) .cards-hint,.cards-hint[hidden]{display:none}
+.js #cards-h{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.3fr);gap:24px;background:var(--card);border:1.5px solid var(--faint);border-radius:10px;padding:16px 20px;scroll-margin-top:16px}
+.card.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.card .hd{display:flex;align-items:center;gap:12px}
+.card .hd .close{margin-left:auto}
+.card .hd .st{white-space:normal;text-align:right}
+.card .id{font-size:14px;font-weight:800;color:var(--accent)}
+.claim{font-style:italic;color:var(--muted);font-size:14.5px;margin-top:8px}
+.rows{margin:0;align-content:start;display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;font-size:15px}
+.rows dt{font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding-top:2px}
+.rows dd{margin:0}
+.fig{margin:0}
+.card > *{min-width:0}
+#h3-rows td + td{white-space:nowrap}
+/* six columns in the card's narrow third: tighter cells so the whole table fits at the design width */
+#h3 table{font-size:13px}
+#h3 th,#h3 td{padding:4px 3px}
+.card .fig.wide{grid-column:1 / -1}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 20px}
+.fig figcaption{font-size:13px;color:var(--muted);margin-top:6px}
+/* the chosen measure is marked by a bar and weight, not colour alone */
+.tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--faint);margin-bottom:8px}
+.tabs [role=tab]{font:inherit;font-size:14px;font-weight:600;color:var(--accent);background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-1.5px;min-height:44px;padding:0 12px;cursor:pointer}
+.tabs [aria-selected=true]{color:var(--ink);font-weight:800;border-bottom-color:var(--accent)}
+html:not(.js) .tabs{display:none}
+.fig svg{width:100%;height:auto;display:block}
+.axis{stroke:var(--line);stroke-width:1.5}
+.svgt{fill:var(--muted);font:12px system-ui,sans-serif}
+.svgt.big{fill:var(--ink);font-size:13px;font-weight:600}
+.grid{stroke:var(--faint);stroke-width:1}
+/* H5: a model's middle 50% of words; stronger on dark, where the same opacity all but vanishes */
+.h5band{fill-opacity:.16}
+@media (prefers-color-scheme:dark){.h5band{fill-opacity:.26}}
+.hit:hover{fill:var(--ink);fill-opacity:.05}
+.fig svg.h5key{display:inline-block;width:30px;height:12px;vertical-align:-1px}
+.fig caption{text-align:left;font-weight:700;padding:12px 0 4px}
+.values-note{font-size:13px;color:var(--muted);margin:0 0 4px;max-width:none}
+table{border-collapse:collapse;font-size:14px;width:100%}
+th,td{padding:4px 8px;border-bottom:1px solid var(--faint);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--muted);font-weight:600;vertical-align:bottom}
+th.span{text-align:center;border-bottom:1.5px solid var(--line)}
+thead tr + tr th:first-child{text-align:right}
+.scroll{overflow-x:auto}
+
+/* ---------- status board, run ---------- */
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+.board div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--faint);padding:7px 0;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.two > div{min-width:0}
+.run ol{padding-left:22px;margin:0;display:grid;gap:6px;font-size:15px}
+.run code{overflow-wrap:anywhere}
+pre{background:var(--card);border:1px solid var(--faint);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:6px 0 12px}
+pre + pre{margin-top:0}
+
+</style>
+</head>
+<body>
+<div id="frame-bar" hidden><span>Viewing inside a frame. Open the full page for normal zoom.</span><a id="full-page" target="_blank" rel="noopener">Open full page</a><button type="button" id="frame-bar-close" aria-label="Dismiss">×</button></div>
+<main>
+
+<h1>Hinglish spelling noise: the plan</h1>
+<div class="asof">Status as of Nov 25, 2026</div>
+<p class="case">Hinglish has no standard spelling. We respell <b>one word in a tweet</b> and measure how far a sentiment model's answer moves.</p>
+
+<h2 id="map-h">The map</h2>
+<div class="terms">
+  <div><b class="k"><a class="term" href="#g-raft">Raft</a></b>
+    <span class="tw"><span class="deva">कहाँ</span> “where”: <a href="rafts.html#kahan">kahan</a> 75 · kahn 4 · knha 4 · kaanha 1 · kahaa 1 · kahaaa 1 · kahaan 1</span>
+    <span class="muted">One Hindi word (Devanagari) with its spellings (Roman letters) and their uses in SentiMix; SM80 rule: a spelling joins a word's raft when at least 80% of its uses that were read as Hindi are that word.</span></div>
+  <div><b class="k"><a class="term" href="#g-slot">Slot</a></b>
+    <span class="tw">Abhi to 2nd tak kafi upload hoga <span class="slot-word">kahan</span> se net aayega</span>
+    <span class="muted">A Hindi word with another raft spelling; not in @, #, contractions.</span></div>
+</div>
+<p class="howto">Read top to bottom. Choose a hypothesis at the foot of the map to light its path and open it below. Tap a dotted term for its definition.</p>
+
+<div class="map" id="map">
+  <div class="lbl" style="--r:1">Data</div>
+  <div class="cell go hp" data-h="12345" style="--c:2/7;--r:1"><div class="n" style="text-align:center">
+    <span class="t">SentiMix</span><span class="c">20,000 <small>Hindi-English tweets · negative / neutral / positive</small></span></div></div>
+
+  <div class="ar hp" data-h="1235" style="--c:3;--r:2"></div>
+  <div class="ar rail hp" data-h="1235" style="--c:4;--r:2/5"><span>all tweets</span></div>
+  <div class="ar hp" data-h="1235" style="--c:5;--r:2"></div>
+  <div class="ar hp" data-h="4" style="--c:6;--r:2"></div>
+
+  <div class="lbl" style="--r:3">Splits</div>
+  <div class="elbow hp" data-h="1235" style="--c:2;--r:3"></div>
+  <div class="cell go hp" data-h="1235" style="--c:3;--r:3"><div class="n"><span class="t">Train</span><span class="c">14,000</span><span class="x">fine-tuning</span></div></div>
+  <div class="cell go hp" data-h="1235" style="--c:5;--r:3"><div class="n"><span class="t">Dev</span><span class="c">3,000</span><span class="x">one-word swaps</span></div></div>
+  <div class="cell go hp" data-h="4" style="--c:6;--r:3"><div class="n"><span class="t">Test</span><span class="c">3,000</span><span class="x">H4 panel only</span></div></div>
+
+  <div class="ar rail hp" data-h="1235" style="--c:2;--r:4/10"><span>original train</span></div>
+  <div class="ar hp" data-h="3" style="--c:3;--r:4"></div>
+  <div class="ar hp" data-h="1235" style="--c:5;--r:4"></div>
+  <div class="ar hp" data-h="4" style="--c:6;--r:4"><span>sample</span></div>
+
+  <div class="lbl" style="--r:5">Slots</div>
+  <div class="cell go hp" data-h="3" style="--c:3;--r:5"><div class="n"><span class="st s-done">Done</span><span class="t">Train slots</span><span class="c">115,195</span><span class="x">in 12,854 tweets</span></div></div>
+  <div class="cell go hp" data-h="1235" style="--c:4;--r:5"><div class="n"><span class="st s-done">Done</span><span class="t">SM80 rafts</span><span class="c">3,155</span><span class="x">from all of SentiMix</span><a class="x" href="rafts.html">Browse all</a>
+    <a class="story" href="raft-story.html"><span>How rafts are built&nbsp;<span aria-hidden="true">→</span></span></a></div></div>
+  <div class="harr l hp" data-h="3" style="--c:4;--r:5"></div>
+  <div class="harr r hp" data-h="1235" style="--c:4;--r:5"></div>
+  <div class="cell go hp" data-h="1235" style="--c:5;--r:5"><div class="n"><span class="st s-done">Done</span><span class="t">Dev slots</span><span class="c">25,315</span><span class="x">in 2,784 tweets</span></div></div>
+  <div class="cell go hp" data-h="4" style="--c:6;--r:5"><div class="n"><span class="st s-done">Done</span><span class="t">Panel sample</span><span class="c">402 <small>tweets</small></span><span class="x">134 per gold class; 24 shown twice</span></div></div>
+
+  <div class="ar hp" data-h="3" style="--c:3;--r:6"></div>
+  <div class="ar hp" data-h="1235" style="--c:4;--r:6"></div>
+  <div class="ar hp" data-h="1235" style="--c:5;--r:6"></div>
+  <div class="ar hp" data-h="4" style="--c:6;--r:6"></div>
+
+  <div class="lbl" style="--r:7">Spelling changes</div>
+  <div class="cell go hp" data-h="3" style="--c:3;--r:7"><div class="n"><span class="st s-done">Done</span><span class="t"><a class="term" href="#g-denorm">Denormalized train</a></span><span class="c">2 kinds × 5 seeds</span><span class="x">every slot swapped at once: natural | rule-based (one random function that applies)</span></div></div>
+  <div class="cell hp" data-h="1235" style="--c:4;--r:7"><div class="n method">
+    <span class="eyebrow">Technique</span><span class="t"><a class="term" href="#g-swap">Swap</a></span><span class="x">a slot's spelling replaced by</span>
+    <ul><li><b><a class="term" href="#g-natural">natural</a></b>: another spelling in its raft</li>
+      <li><b><a class="term" href="#g-rule">rule-based</a></b>: the output of one of Medini's ten edit functions</li>
+      <li><b><a class="term" href="#g-erasure">erasure</a></b>: nothing (word removed), or random letters</li></ul>
+    <span class="uses">Used in Denormalized train and One-word swaps</span>
+    <button type="button" class="toggle" aria-expanded="false" aria-controls="swap-example">Example: kahan</button></div></div>
+  <div class="harr l hp" data-h="3" style="--c:4;--r:7"></div>
+  <div class="harr r hp" data-h="1235" style="--c:4;--r:7"></div>
+  <div class="cell go hp" data-h="1235" style="--c:5;--r:7"><div class="group hp" data-h="1235">
+    <span class="gt">One-word swaps</span><span class="st s-done">Done</span>
+    <span class="gx">one slot at a time; 13 <a class="term" href="#g-kind">kinds of change</a>: natural, each function, each erasure</span>
+    <div class="kind"><b>Natural</b> <span class="kc">250,495</span><span class="x">every other raft spelling</span></div>
+    <div class="kind"><b>Rule-based</b> <span class="kc">1,064,352</span><span class="x">≤10 per function per slot</span></div>
+    <div class="kind"><b>Erasures</b> <span class="kc">428,828</span><span class="x">word removed 25,315 · random letters 403,513, ≤16 per slot</span></div>
+  </div></div>
+  <div class="cell go hp" data-h="4" style="--c:6;--r:7"><div class="n"><span class="st s-done">Done</span><span class="t">Panel relabels</span><span class="c">426 <small>rows</small></span><span class="x">blind to gold</span></div></div>
+
+  <div class="example" id="swap-example" hidden style="--c:3/6;--r:8">
+    <button type="button" class="close" data-close-example>Close</button>
+    <b>Swap, on one slot</b> <span class="x">Dev tweet 35088, slot <span class="sp">kahan</span>. Tap a spelling to put it into the tweet.</span>
+    <div class="tw">Abhi to 2nd tak kafi upload hoga <span class="slot-word" id="slot">kahan</span> se net aayega</div>
+    <dl>
+      <dt>Natural</dt><dd><button type="button" class="demo" data-word="kahn" aria-pressed="false">kahn</button><button type="button" class="demo" data-word="knha" aria-pressed="false">knha</button><button type="button" class="demo" data-word="kaanha" aria-pressed="false">kaanha</button><button type="button" class="demo" data-word="kahaa" aria-pressed="false">kahaa</button><button type="button" class="demo" data-word="kahaaa" aria-pressed="false">kahaaa</button><button type="button" class="demo" data-word="kahaan" aria-pressed="false">kahaan</button>
+        <span class="x">all six other spellings in the raft of <span class="deva">कहाँ</span></span></dd>
+      <dt>Rule-based</dt><dd><button type="button" class="demo" data-word="kahhan" aria-pressed="false">kahhan<small>character repetition</small></button><button type="button" class="demo" data-word="kaha" aria-pressed="false">kaha<small>deletion</small></button><button type="button" class="demo" data-word="kahayn" aria-pressed="false">kahayn<small>insertion</small></button><button type="button" class="demo" data-word="kaahn" aria-pressed="false">kaahn<small>internal swap</small></button><button type="button" class="demo" data-word="kajan" aria-pressed="false">kajan<small>keyboard</small></button><button type="button" class="demo" data-word="kahon" aria-pressed="false">kahon<small>substitution</small></button><button type="button" class="demo" data-word="akhan" aria-pressed="false">akhan<small>transposition</small></button><button type="button" class="demo" data-word="khan" aria-pressed="false">khan<small>vowel deletion</small></button>
+        <span class="x">one example per function; up to 10 are kept per function. Final vowel extension and consonant reduction give no new spelling of <span class="sp">kahan</span>.</span></dd>
+      <dt>Erasures</dt><dd><button type="button" class="demo" data-word="" aria-pressed="false">∅<small>word removed</small></button><button type="button" class="demo" data-word="patkc" aria-pressed="false">patkc</button><button type="button" class="demo" data-word="ssask" aria-pressed="false">ssask</button><button type="button" class="demo" data-word="rlkaw" aria-pressed="false">rlkaw</button><button type="button" class="demo" data-word="eekct" aria-pressed="false">eekct<small>random letters</small></button>
+        <span class="x">random letters: 4 of 16 draws, same length as the word</span></dd>
+    </dl>
+  </div>
+
+  <div class="ar hp" data-h="3" style="--c:3;--r:9"><span>fine-tune</span></div>
+  <div class="ar hp" data-h="1235" style="--c:5;--r:9/12"><span>score</span></div>
+  <div class="ar hp" data-h="4" style="--c:6;--r:8/10"></div>
+
+  <div class="lbl" style="--r:10">Models</div>
+  <div class="elbin hp" data-h="1235" style="--c:2;--r:10"></div>
+  <div class="cell go hp" data-h="1235" style="--c:3;--r:10"><div class="n"><span class="t">Fine-tune</span>
+    <div class="chips">
+      <span class="chip hp" data-h="1235">mmBERT-base</span><span class="chip hp" data-h="1235"><a class="term" href="#g-hingmbert-1b">HingMBERT 1B</a></span><span class="chip hp" data-h="1235"><a class="term" href="#g-hingmbert-2b">HingMBERT 2B (ours)</a></span><span class="chip hp" data-h="123">HingRoBERTa</span><span class="chip hp" data-h="12">word TF-IDF</span><span class="chip hp" data-h="12">character TF-IDF</span>
+    </div>
+    <span class="x lineage">HingMBERT 1B and 2B: both pretrained by us from mmBERT-base on L3Cube-HingCorpus; separate runs, different recipes; “HingMBERT (ours)” = 2B</span>
+    <div class="row hp" data-h="1235"><span>Original train: 4 encoders × 5 <a class="term" href="#g-seed">seeds</a> + 2 TF-IDF = <b>22</b></span><span class="st s-done">Done</span></div>
+    <div class="row hp" data-h="3"><span>Denormalized train: 4 × 5 × 2 = <b>40</b></span><span class="st s-done">Done <small>40 of 40</small></span></div>
+  </div></div>
+  <div class="cell go hp" data-h="4" style="--c:6;--r:10"><div class="n"><span class="st s-done">Done</span><span class="t"><a class="term" href="#g-majority">Majority label</a></span><span class="c">128 / 254 / 20</span><span class="x">unanimous / disputed / tied · Fleiss' κ 0.459</span></div></div>
+
+  <div class="ar hp" data-h="1235" style="--c:3;--r:11"><span>score</span></div>
+  <div class="ar hp" data-h="4" style="--c:6;--r:11"></div>
+  <div class="cell go hp" data-h="4" style="--c:6;--r:12"><div class="n"><span class="st s-done">Done</span><span class="t">Models vs panel majority</span><span class="x">HingRoBERTa, original training × panel sample</span><span class="x">Shail's panel report</span></div></div>
+
+  <div class="lbl" style="--r:12">Score</div>
+  <div class="cell go hp" data-h="1235" style="--c:3/6;--r:12"><div class="n band">
+    <div class="main"><span class="st s-done">Done <small>62 of 62</small></span><span class="t">Every model × every dev tweet and swap</span><span class="x">22 <a class="term" href="#g-run">runs</a>, original training (+ 40 for H3); 3 logits, before and after</span>
+      <div class="row hp" data-h="5"><span>H5: hidden states, 3 models × 3 seeds, 1,000 slots</span><span class="st s-done">Done</span></div></div>
+  </div></div>
+
+  <div class="ar hp" data-h="3" style="--c:3;--r:13"></div>
+  <div class="lbl" style="--r:14">Measures</div>
+  <div class="cell go hp" data-h="3" style="--c:3;--r:14"><div class="n"><span class="st s-done">Done</span><span class="t">Dev <a class="term" href="#g-macro-f1">macro-F1</a> · <a class="term" href="#g-ldr">LDR</a></span><span class="x">per model × <a class="term" href="#g-treatment">training treatment</a></span></div></div>
+  <div class="ar hp" data-h="3" style="--c:3;--r:15"></div>
+  <div class="ar hp" data-h="4" style="--c:6;--r:13/16"></div>
+  <div class="lbl" style="--r:16">Hypotheses<span class="hint">Choose one</span></div>
+  <div class="cell endcell hp" data-h="3" style="--c:3;--r:16"><button type="button" class="n end" data-pick="3" aria-pressed="false" aria-controls="h3"><span class="t">H3</span><span class="st s-done">Done</span><span class="verdict">Mixed</span><span class="open">Open H3</span></button></div>
+  <div class="cell endcell hp" data-h="4" style="--c:6;--r:16"><button type="button" class="n end" data-pick="4" aria-pressed="false" aria-controls="h4"><span class="t">H4</span><span class="st s-done">Done</span><span class="open">Open H4</span></button></div>
+
+  <div class="devlow" style="--c:4/6;--r:13/17">
+    <div class="ar hp" data-h="1" style="--a:1;--b:2;--s:1"></div>
+    <div class="ar hp" data-h="2" style="--a:2;--b:3;--s:1"></div>
+    <div class="ar hp" data-h="5" style="--a:3;--b:4;--s:1"></div>
+    <div class="cell go fork hp" data-h="12" style="--a:1;--b:3;--s:2"><div class="n"><span class="st s-done">Done</span><span class="t"><a class="term" href="#g-ld">LD</a> · <a class="term" href="#g-flip">flip</a> · <a class="term" href="#g-ldr">LDR</a> · <a class="term" href="#g-f1-lost">macro-F1 lost</a></span><span class="x">per model × kind</span></div></div>
+    <div class="cell go hp" data-h="5" style="--a:3;--b:4;--s:2"><div class="n flow"><span class="t"><a class="term" href="#g-cosine">Cosine</a></span><span class="x">per layer</span><span class="st s-done">Done</span></div></div>
+    <div class="ar hp" data-h="1" style="--a:1;--b:2;--s:3"></div>
+    <div class="ar hp" data-h="2" style="--a:2;--b:3;--s:3"></div>
+    <div class="ar hp" data-h="5" style="--a:3;--b:4;--s:3"></div>
+    <div class="cell endcell hp" data-h="1" style="--a:1;--b:2;--s:4"><button type="button" class="n end" data-pick="1" aria-pressed="false" aria-controls="h1"><span class="t">H1</span><span class="st s-done">Done</span><span class="open">Open H1</span></button></div>
+    <div class="cell endcell hp" data-h="2" style="--a:2;--b:3;--s:4"><button type="button" class="n end" data-pick="2" aria-pressed="false" aria-controls="h2"><span class="t">H2</span><span class="st s-done">Done</span><span class="open">Open H2</span></button></div>
+    <div class="cell endcell hp" data-h="5" style="--a:3;--b:4;--s:4"><button type="button" class="n end" data-pick="5" aria-pressed="false" aria-controls="h5"><span class="t">H5</span><span class="st s-done">Done</span><span class="open">Open H5</span></button></div>
+  </div>
+</div>
+<p class="key" id="verdict-rule"><b>Mixed</b>: some of the models and measures the hypothesis names go its way and some do not. Differences have not been tested against the spread across seeds.</p>
+
+<h2 id="cards-h">The five hypotheses</h2>
+<p class="cards-hint" id="cards-hint">Choose a hypothesis, H1 to H5, at the foot of the map: its claim, test and figure open here.</p>
+<div class="cards" id="cards">
+
+<article class="card" id="h1" data-card="1">
+  <div><div class="hd"><span class="id">H1</span><span class="st s-done">Done</span><button type="button" class="close" data-pick="">Close</button></div>
+    <h3>Hinglish pretraining resists spelling noise</h3>
+    <p class="claim">“Models given pretraining on Hinglish lose less score due to increased levels of spelling noise than word models and mmBERT-base.”</p></div>
+  <dl class="rows">
+    <dt>Test</dt><dd>Dev swaps; 22 runs (word models = TF-IDF). The two TF-IDF baselines read each tweet's tokens joined by spaces, the four encoders the detokenized text.</dd>
+    <dt>Calc.</dt><dd><a class="term" href="#g-f1-lost">macro-F1 lost</a>, <a class="term" href="#g-ldr">LDR</a> per model × <a class="term" href="#g-kind">kind</a>. <b><a class="term" href="#g-noise-level">Noise level</a></b> = a kind's mean loss over models.</dd>
+    <dt>Show</dt><dd>Chart: kinds by noise level; loss, then LDR. H1 holds if <a class="term" href="#g-hingmbert-1b">HingMBERT 1B</a>, <a class="term" href="#g-hingmbert-2b">HingMBERT 2B (ours)</a> and HingRoBERTa lose less than mmBERT-base and TF-IDF.</dd>
+    <dt>Result</dt><dd>By macro-F1 lost, HingMBERT 2B (ours) loses less than mmBERT-base on 13 of 13 kinds and less than word TF-IDF on 11 of 13; HingMBERT 1B and HingRoBERTa lose less than mmBERT-base on 3 of 13 kinds and less than word TF-IDF on 3 and 6 of 13. By LDR, all three are below mmBERT-base on 12 of 13 kinds and below word TF-IDF on 12 of 13. Against character TF-IDF, HingMBERT 2B (ours), HingMBERT 1B and HingRoBERTa lose less on 3, 1 and 1 of 13 kinds by macro-F1 lost and are below it on 9, 5 and 12 of 13 by LDR.</dd>
+  </dl>
+  <figure class="fig" id="fig-h1"></figure>
+</article>
+
+<article class="card" id="h2" data-card="2">
+  <div><div class="hd"><span class="id">H2</span><span class="st s-done">Done</span><button type="button" class="close" data-pick="">Close</button></div>
+    <h3>Rule-based noise does more damage</h3>
+    <p class="claim">“Rule-based variants produce excessive reduction in score at a given edit distance compared to natural variation.”</p></div>
+  <dl class="rows">
+    <dt>Test</dt><dd>Dev swaps: natural vs each function, same edit distance.</dd>
+    <dt>Calc.</dt><dd><a class="term" href="#g-ldr">LDR</a>, <a class="term" href="#g-f1-lost">macro-F1 lost</a>, <a class="term" href="#g-flip">flip rate</a> per model × kind × <a class="term" href="#g-edit-distance">edit distance</a> (Levenshtein).</dd>
+    <dt>Show</dt><dd>Chart: LDR and <a class="term" href="#g-f1-lost">macro-F1 lost</a> by kind at edit distance 1 and 2; one mark per model.</dd>
+    <dt>Result</dt><dd>By LDR, 6 of the 8 functions at edit distance 1 and 2 of 2 at edit distance 2 are above natural for each of HingMBERT 1B, HingMBERT 2B (ours) and HingRoBERTa (not consonant reduction or final vowel extension); for mmBERT-base 3 of 8 and 0 of 2, character TF-IDF 2 of 8 and 1 of 2, word TF-IDF 2 of 8 and 0 of 2. By macro-F1 lost, 6 of the 8 functions at edit distance 1 and 2 of 2 at edit distance 2 are above natural for each of HingMBERT 2B (ours) and mmBERT-base; for HingMBERT 1B 5 of 8 and 2 of 2, HingRoBERTa 4 of 8 and 2 of 2, character TF-IDF 3 of 8 and 2 of 2, word TF-IDF 7 of 8 and 2 of 2.</dd>
+  </dl>
+  <figure class="fig" id="fig-h2">
+    <div class="tabs" role="tablist" aria-label="Measure">
+      <button type="button" role="tab" id="tab-h2-ldr" aria-controls="h2-ldr" aria-selected="true">LDR</button>
+      <button type="button" role="tab" id="tab-h2-loss" aria-controls="h2-loss" aria-selected="false" tabindex="-1">macro-F1 lost</button>
+    </div>
+    <div role="tabpanel" id="h2-ldr" aria-labelledby="tab-h2-ldr"></div>
+    <div role="tabpanel" id="h2-loss" aria-labelledby="tab-h2-loss"></div>
+  </figure>
+</article>
+
+<article class="card" id="h3" data-card="3">
+  <div><div class="hd"><span class="id">H3</span><span class="st s-done">Done <small>40 of 40 runs</small></span><button type="button" class="close" data-pick="">Close</button></div>
+    <h3>Natural spellings make better training data</h3>
+    <p class="claim">“Fine-tuning for the task using realistic natural noise yields better results than fine-tuning using rule-based noise, which might not reflect the actual lexicon.”</p></div>
+  <dl class="rows">
+    <dt>Test</dt><dd>Every train slot swapped (<a class="term" href="#g-denorm">denormalized train</a>): natural = random other raft spelling; rule-based = one random function that applies.</dd>
+    <dt>Calc.</dt><dd>Original-dev <a class="term" href="#g-macro-f1">macro-F1</a> (mean over 5 <a class="term" href="#g-seed">seeds</a>), <a class="term" href="#g-ldr">LDR</a> (summed over swaps and seeds) per model × <a class="term" href="#g-treatment">training treatment</a>.</dd>
+    <dt>Show</dt><dd>Table: model × training treatment.</dd>
+    <dt>Result<span class="verdict">Mixed</span></dt><dd>Dev macro-F1 is higher after natural training than after rule-based training for 2 of 4 encoders (mmBERT-base, HingMBERT 1B: by 0.6 points each) and level for 2 (HingMBERT 2B (ours), HingRoBERTa: rule-based ahead by under 0.05 points); after both it is below original training for all 4, by 0.3 to 1.6 points. LDR, on natural swaps and on rule-based swaps alike, is lower after natural training than after rule-based training for 3 of 4, HingMBERT 2B (ours) the exception, and lower after both than after original training for all 4.</dd>
+  </dl>
+  <figure class="fig">
+    <div class="scroll"><table>
+      <thead><tr><th rowspan="2">Model</th><th rowspan="2">Fine-tuned on</th><th rowspan="2">Dev macro-F1</th><th colspan="2" class="span">LDR when tested on</th><th rowspan="2">Seeds</th></tr>
+        <tr><th>natural swaps</th><th>rule-based swaps</th></tr></thead>
+      <tbody id="h3-rows"></tbody></table></div>
+    <figcaption>Macro-F1: mean over seeds. <a class="term" href="#g-ldr">LDR</a>: summed over swaps and seeds. Rule-based swaps: all ten functions pooled.</figcaption>
+  </figure>
+</article>
+
+<article class="card" id="h4" data-card="4">
+  <div><div class="hd"><span class="id">H4</span><span class="st s-done">Done</span><button type="button" class="close" data-pick="">Close</button></div>
+    <h3>Label noise caps the score</h3>
+    <p class="claim">“There is a natural limit to the achievable score on our chosen benchmark due to label noise, one which it would be preferable to evaluate our scores against.”</p></div>
+  <dl class="rows">
+    <dt>Test</dt><dd>Five Hindi speakers relabel 402 test tweets, blind to gold.</dd>
+    <dt>Calc.</dt><dd><a class="term" href="#g-majority">Majority label</a>; unanimous / disputed / tied; Fleiss' κ; models vs majority.</dd>
+    <dt>Show</dt><dd>Shail's panel report.</dd>
+  </dl>
+  <figure class="fig">
+    <table>
+      <tbody>
+        <tr><td>Unanimous / disputed / tied</td><td style="white-space:nowrap">128 / 254 / 20</td></tr>
+        <tr><td>Fleiss' κ</td><td>0.459</td></tr>
+        <tr><td>HingRoBERTa vs majority, unanimous</td><td>0.901</td></tr>
+        <tr><td>… disputed</td><td>0.763</td></tr>
+      </tbody></table>
+    <figcaption>HingRoBERTa, original training; macro-F1 vs majority, mean over seeds; ties excluded.</figcaption>
+  </figure>
+</article>
+
+<article class="card" id="h5" data-card="5">
+  <div><div class="hd"><span class="id">H5</span><span class="st s-done">Done</span><button type="button" class="close" data-pick="">Close</button></div>
+    <h3>Spellings reconverge sooner with pretraining</h3>
+    <p class="claim">“Models with extensive Hinglish pretraining show greater prediction stability under spelling noise because they learn a form of rule-based spelling denoising on their own, mapping different spelling variants, including up to a severe noising, into substantially similar internal representations using context.”</p></div>
+  <dl class="rows">
+    <dt>Test</dt><dd>1,000 sampled dev slots, every swap but word removed; mmBERT-base, <a class="term" href="#g-hingmbert-1b">HingMBERT 1B</a>, <a class="term" href="#g-hingmbert-2b">HingMBERT 2B (ours)</a>; seeds 1 to 3.</dd>
+    <dt>Calc.</dt><dd><a class="term" href="#g-cosine">cos</a>(<a class="term" href="#g-word-state">word state</a> original, word state swap) per layer; word state = mean over its pieces; over words: mean, 25th to 75th percentile, share below 0.3.</dd>
+    <dt>Show</dt><dd>Chart: cosine by layer, line and middle-50% band per model, strip of the share below 0.3; natural | rule-based | random letters.</dd>
+    <dt>Result</dt><dd>At the 23 layers after the embedding, HingMBERT 2B (ours) is above mmBERT-base at 23 of 23 for natural and for rule-based swaps. HingMBERT 1B is above mmBERT-base at 23 of 23 for natural and at 13 of 23 for rule-based (below at layers 13 to 22).</dd>
+  </dl>
+  <figure class="fig wide" id="fig-h5"></figure>
+</article>
+</div>
+
+<h2 id="definitions">Definitions and measures</h2>
+<p class="measures"><a class="term" href="#g-label-score">label score</a> → <a class="term" href="#g-lead">lead</a> → <a class="term" href="#g-ld">LD</a> → <a class="term" href="#g-erasure-ld">erasure LD</a> → <a class="term" href="#g-ldr">LDR</a> · <a class="term" href="#g-flip">flip</a> · <a class="term" href="#g-f1-lost">macro-F1 lost</a> · <a class="term" href="#g-noise-level">noise level</a> · <a class="term" href="#g-edit-distance">edit distance</a></p>
+<div class="defs">
+<div class="defs-group">
+<h3>The data</h3>
+<dl>
+  <dt id="g-raft">raft</dt><dd>One Hindi word (Devanagari) with the spellings (Roman letters) of it in SentiMix that pass the SM80 rule, with each spelling's uses. SM80 rule: a spelling joins a word's raft when at least 80% of its uses that were read as Hindi are that word; letters a–z only. 3,155 rafts. Example: <span class="deva">कहाँ</span> = <span class="sp">kahan</span> 75, <span class="sp">kahn</span> 4, <span class="sp">knha</span> 4, <span class="sp">kaanha</span>, <span class="sp">kahaa</span>, <span class="sp">kahaaa</span>, <span class="sp">kahaan</span> 1 each. <a href="raft-story.html">How rafts are built&nbsp;<span aria-hidden="true">→</span></a></dd>
+  <dt id="g-slot">slot</dt><dd>A Hindi-tagged word of a tweet whose spelling (lowercased, the punctuation around it stripped) is in a <a class="term" href="#g-raft">raft</a>; not after @, #, _ or an apostrophe, not after a token ending in @ or #, not before an apostrophe plus a contraction ending. Dev: 25,315 slots in 2,784 tweets; train: 115,195 in 12,854.</dd>
+  <dt id="g-kind">kind of change</dt><dd>What a swap does: natural, one of the ten rule-based functions, word removed, or random letters (13 kinds).</dd>
+</dl>
+</div>
+<div class="defs-group">
+<h3>The technique</h3>
+<dl>
+  <dt id="g-swap">swap</dt><dd>A slot's spelling replaced by another, the punctuation around it kept and the rest of the tweet unchanged: <a class="term" href="#g-natural">natural</a>, <a class="term" href="#g-rule">rule-based</a> or an <a class="term" href="#g-erasure">erasure</a>. On dev, one slot per copy of the tweet (1,743,675 swaps); in a <a class="term" href="#g-denorm">denormalized train</a> set, every slot at once.</dd>
+  <dt id="g-natural">natural</dt><dd>A swap to another spelling in the word's raft. Dev: one swap per other spelling (250,495). Train: one uniform random draw from them. kahan → kahaan.</dd>
+  <dt id="g-rule">rule-based</dt><dd>A swap to the output of one of Medini's ten edit functions: insertion, deletion, substitution, transposition, internal swap, character repetition, vowel deletion, final vowel extension, consonant reduction, keyboard. Dev: each function is called 100 times on the word; the first 10 distinct new spellings are kept. Train: the functions in random order, the first that changes the word. kahan → kahayn (insertion).</dd>
+  <dt id="g-erasure">erasure</dt><dd>A swap that destroys the word, as the yardstick for <a class="term" href="#g-ldr">LDR</a>. Word removed: the word taken out, the punctuation around it kept; one per slot. Random letters: 16 draws of the word's length, letters weighted by their frequency in train's Hindi words, never a spelling already used at the slot (8 to 15 for one-letter words). kahan → patkc.</dd>
+  <dt id="g-denorm">denormalized train set</dt><dd>The 14,000 train tweets with every slot swapped at once: natural (denorm-att-train) or rule-based (denorm-rule-train), redrawn for each seed 1 to 5. Tweets without a slot unchanged. 115,195 of 115,195 slots changed, 31.5% of train tokens.</dd>
+  <dt id="g-edit-distance">edit distance</dt><dd>Levenshtein distance between the old and the new spelling: the fewest single-letter insertions, deletions and substitutions. kahan → kahaan: 1.</dd>
+</dl>
+</div>
+<div class="defs-group">
+<h3>Measures, in the order they are computed</h3>
+<dl>
+  <dt id="g-label-score">label score <span class="tag">measure</span></dt><dd>s = softmax of a model's 3 logits, one per label (negative, neutral, positive); not calibrated. Bare “score” on this page means macro-F1. <span class="short"><span class="short-label">In short:</span> Neither high nor low is better: it says how strongly the model favours a label, near 1 all but chosen, near 0 all but ruled out. The three label scores of an answer add up to 1.</span></dd>
+  <dt id="g-lead">lead <span class="tag">measure</span></dt><dd>Of a label: its <a class="term" href="#g-label-score">label score</a> minus the larger of the other two label scores. <span class="short"><span class="short-label">In short:</span> Neither: it describes one answer. Positive means the label is the model's choice, and the larger the lead the surer the choice; negative means another label is ahead.</span></dd>
+  <dt id="g-ld">LD (lead delta) <span class="tag">measure</span></dt><dd>Of a swap, per run: <a class="term" href="#g-lead">lead</a> after − lead before, of the label the model chose on the original tweet. Negative = the answer lost ground. kahan → kahaan, HingMBERT 2B (ours), seed 1: 0.999076 − 0.999731 = −0.000656, no flip. <span class="short"><span class="short-label">In short:</span> Near 0 is best: the swap left the model's answer where it was. Negative means the swap weakened the original answer (once the drop exceeds the lead before, the label flips); positive means the model grew surer of it.</span></dd>
+  <dt id="g-erasure-ld">erasure LD <span class="tag">measure</span></dt><dd>Of a slot, per run: the mean of (<a class="term" href="#g-ld">LD</a> with the word removed, mean LD over the slot's random-letter draws). <span class="short"><span class="short-label">In short:</span> Neither: it is the yardstick, not a score for the model: how far the answer moves when the word is destroyed (negative = it lost ground). A large size means the word mattered to the model's answer in that tweet.</span></dd>
+  <dt id="g-ldr">LDR <span class="tag">measure</span></dt><dd>Σ <a class="term" href="#g-ld">LD</a> over a set of swaps ÷ Σ <a class="term" href="#g-erasure-ld">erasure LD</a> at those swaps' slots, both summed over swaps and seeds (a slot without random letters is left out of both). 0 = no effect, 1 = as much as erasing the word, above 1 = more. HingRoBERTa, natural swaps, original training: 0.297. <span class="short"><span class="short-label">In short:</span> Lower is better, 0 best. LDR is how severely a model responds to that kind of spelling change, scaled against the total loss of the word (an erasure): 0.3 is about a third of an erasure's effect, and below 0 means the change on balance left the model surer.</span></dd>
+  <dt id="g-flip">flip <span class="tag">measure</span></dt><dd>The label chosen after the swap differs from the label chosen on the original tweet. Flip rate = % of swaps, seeds pooled. HingRoBERTa, natural swaps: 3.203%. <span class="short"><span class="short-label">In short:</span> Lower is better: a flip is a swap that changed the model's answer outright. The flip rate counts only those, not how far an answer moved short of flipping.</span></dd>
+  <dt id="g-macro-f1">macro-F1 <span class="tag">measure</span></dt><dd>The mean over the 3 labels of each label's F1 against the gold labels. One point = 0.01 macro-F1. HingRoBERTa, original training, all 3,000 dev tweets: 0.680 (mean over 5 seeds). <span class="short"><span class="short-label">In short:</span> Higher is better, 1 at most: every tweet given its gold label. Each label counts the same, so a model cannot score well by favouring the most common label.</span></dd>
+  <dt id="g-f1-lost">macro-F1 lost (to one swap) <span class="tag">measure</span></dt><dd>Over the 2,784 dev tweets with a slot: <a class="term" href="#g-macro-f1">macro-F1</a> on the original tweets − macro-F1 when each tweet gets one random swap of the kind (in H2, also of one edit distance). Computed from expected counts: a tweet's chance of each label is the mean over its slots of the mean over that slot's swaps; a tweet with no swap of the kind keeps its label. Per run, then mean over seeds; in points. HingRoBERTa, natural: 0.386 points. <span class="short"><span class="short-label">In short:</span> Lower is better: it is the score a model gives up when one word in each tweet gets that kind of change. Negative means the change raised the score.</span></dd>
+  <dt id="g-noise-level">noise level <span class="tag">measure</span></dt><dd>Of a kind of change: its <a class="term" href="#g-f1-lost">macro-F1 lost</a>, mean over the 6 models. Orders the kinds on H1's x axis. Natural: 0.288 points. <span class="short"><span class="short-label">In short:</span> Neither: it describes a kind of change, not a model. High means that kind of change costs the models much score on average, low that it costs little.</span></dd>
+</dl>
+</div>
+<div class="defs-group">
+<h3>Models</h3>
+<dl>
+  <dt id="g-hingmbert-1b">HingMBERT 1B</dt><dd>mmBERT-base with continued masked-language-model pretraining by us on L3Cube-HingCorpus, for 1.0 billion tokens (about 0.7 of a pass): peak learning rate 5e-5, 6% warmup, then linear decay to zero; tweets packed together and allowed to attend to each other. A separate run from <a class="term" href="#g-hingmbert-2b">HingMBERT 2B (ours)</a>: neither started from the other.</dd>
+  <dt id="g-hingmbert-2b">HingMBERT 2B (ours)</dt><dd>mmBERT-base with continued masked-language-model pretraining by us on the same shuffled L3Cube-HingCorpus text in the same order as <a class="term" href="#g-hingmbert-1b">HingMBERT 1B</a>, for 2.0 billion tokens (about 1.4 passes): peak learning rate 3e-4, 20M-token warmup, constant rate, then a decay over the last 200M tokens; per-tweet attention. Shared by both: 15% masking, 64 × 512 tokens per step, the optimizer, bf16 precision, seed 544.</dd>
+</dl>
+</div>
+<div class="defs-group">
+<h3>Runs</h3>
+<dl>
+  <dt id="g-seed">seed</dt><dd>The random seed of one fine-tune (1 to 5): it draws the classifier head's starting weights and the training order, and for H3 the <a class="term" href="#g-denorm">denormalized train</a> set. The TF-IDF baselines have none.</dd>
+  <dt id="g-run">run</dt><dd>One model × one <a class="term" href="#g-treatment">training treatment</a> × one <a class="term" href="#g-seed">seed</a>: 22 on original training (4 encoders × 5 seeds + 2 TF-IDF), 40 more for H3.</dd>
+  <dt id="g-treatment">training treatment</dt><dd>The train set a model is fine-tuned on: original (none-train), natural (denorm-att-train) or rule-based (denorm-rule-train). See <a class="term" href="#g-denorm">denormalized train set</a>. Dev and test stay original.</dd>
+</dl>
+</div>
+<div class="defs-group">
+<h3>H5</h3>
+<dl>
+  <dt id="g-word-state">word state</dt><dd>Of the swapped word at one layer: the mean hidden state over the word's pieces, the punctuation around it left out; each spelling has its own pieces.</dd>
+  <dt id="g-cosine">cosine (H5) <span class="tag">measure</span></dt><dd>Cosine similarity of the <a class="term" href="#g-word-state">word state</a> in the original tweet and in the swap, at each layer (0 embedding, 1 to 22, 23 final normalization). Averaged over a slot's swaps of the group, then seeds 1 to 3, then the 1,000 slots. HingMBERT 2B (ours), natural, layer 12: 0.905. <span class="short"><span class="short-label">In short:</span> Higher means the model holds the respelled word much as it held the original (1 = pointing the same way, 0 = unrelated); lower means the respelling gave the word a different internal state. It describes the model's internal states, not its answer.</span></dd>
+</dl>
+</div>
+<div class="defs-group">
+<h3>H4</h3>
+<dl>
+  <dt id="g-majority">panel majority</dt><dd>The label most of the five panelists gave a test tweet, blind to gold. Unanimous: all five agree; tied: no single most-given label, left out of models vs majority; disputed: the rest.</dd>
+</dl>
+</div>
+</div>
+
+<h2>Status board</h2>
+<div class="board">
+  <div><span>Inputs: rafts, slots, swaps, <a class="term" href="#g-denorm">denormalized train</a></span><span class="st s-done">Done</span></div>
+  <div><span>Model set</span><span class="st s-done">Done <small>22 of 22</small></span></div>
+  <div><span>H4 panel</span><span class="st s-done">Done</span></div>
+  <div><span>Scoring dev swaps, original training</span><span class="st s-done">Done <small>22 of 22</small></span></div>
+  <div><span>Tables: H1, H2, H3; figures: H1, H2, H5</span><span class="st s-done">Done</span></div>
+  <div><span>H3 fine-tunes and scoring</span><span class="st s-done">Done <small>40 of 40</small></span></div>
+  <div><span>H5 layer charts</span><span class="st s-done">Done</span></div>
+</div>
+<p style="margin-top:12px">Code: <code>pipeline/</code></p>
+
+<h2 id="credits">Credits</h2>
+<p>Charlie Chen: the word and character TF-IDF baselines. Matthew Gordy: the SM80 rafts, HingMBERT 1B and 2B, the pipeline and the plan page. Medini Patil: the ten rule-based edit functions and the natural denormalization function. Samruddhi Saoji: the natural normalization function. Shail Shah: the dataset loaders, the data-cleaning audit and the panel analysis. Vaibhav Shah: the rule-based normalization function. Vraj Patel: the rule-based denormalization function. Five Hindi-speaking panelists: the panel labels for H4.</p>
+
+<h2>Get the data · Run it</h2>
+<div class="two run">
+<div>
+  <p><span class="st s-done">Done</span></p>
+  <p>From the repo root. SentiMix, the SM80 rafts (public dataset <code>hinglish-orthobench/sm80-rafts</code>) and the base models, HingMBERT 1B and 2B among them, download on first use. The fine-tuned models, scoring logs and rebuilt swap lists below are in the team's private dataset; everything in it can be rebuilt with the pipeline. Team members: ask Matt to add you to the hinglish-orthobench organisation on Hugging Face. H4 panel files: available from Matt or Shail.</p>
+  <pre>pip install -U huggingface_hub; hf auth login
+
+# Team access: the dev swap list and train sets (40 MB):
+hf download hinglish-orthobench/sentimix-swaps --repo-type dataset --include "results/pipeline/dev/*" "results/pipeline/train/*" --local-dir .
+gunzip results/pipeline/dev/swaps.jsonl.gz
+
+# Team access: one example fine-tuned model (1.2 GB; for another, change hingmbert-2b__none-train__s1 to MODEL__none-train__sSEED, MODEL: mmbert-base, hingmbert-1b, hingmbert-2b, hingroberta, SEED: 1 to 5), or "results/pipeline/models/*" for all 20 (24.6 GB):
+hf download hinglish-orthobench/sentimix-swaps --repo-type dataset --include "results/pipeline/models/hingmbert-2b__none-train__s1/*" --local-dir .
+
+# Team access: all 62 scoring logs (22 original training, 40 H3) and the nine H5 layer-cosine logs (3.2 GB):
+hf download hinglish-orthobench/sentimix-swaps --repo-type dataset --include "results/pipeline/logs/*" --local-dir .
+
+# Team access: the tables and figures as built from them (2 MB):
+hf download hinglish-orthobench/sentimix-swaps --repo-type dataset --include "results/pipeline/tables.md" "results/pipeline/figures/*" --local-dir .</pre>
+</div>
+<div>
+  <p><code>MODEL: mmbert-base, hingmbert-1b, hingmbert-2b, hingroberta. TRAINING: none-train, denorm-att-train, denorm-rule-train. SEED: 1 to 5.</code> (TRAINING: see <a class="term" href="#g-treatment">training treatment</a>)</p>
+  <ol>
+    <li><code>uv run python -m pipeline.swaps</code> · CPU</li>
+    <li><code>uv run python -m pipeline.denorm_train SEED</code> · CPU</li>
+    <li><code>uv run python -m pipeline.finetune MODEL TRAINING SEED</code> · GPU</li>
+    <li><code>uv run python -m pipeline.tfidf</code> · CPU</li>
+    <li><code>uv run python -m pipeline.score MODEL TRAINING SEED</code> · GPU</li>
+    <li><code>uv run python -m pipeline.layer_cosine</code> · GPU</li>
+    <li><code>uv run python -m pipeline.tables</code> · CPU</li>
+    <li><code>uv run python -m pipeline.figures</code> · CPU</li>
+  </ol>
+</div>
+</div>
+
+</main>
+<div id="pop" role="dialog" hidden></div>
+<div id="zoom" role="toolbar" aria-label="Zoom" hidden><button type="button" data-zoom="out" aria-label="Zoom out">−</button><button type="button" data-zoom="in" aria-label="Zoom in">+</button><button type="button" data-zoom="fit">Fit</button></div>
+
+<script>
+// H3: model, training set, dev macro-F1 (mean over seeds), LDR natural swaps, LDR rule-based swaps (both summed over swaps
+// and seeds), seeds in the mean; null = no run yet. Printed by final_data.py from h3_by_training: paste its output here.
+const H3 = [
+  ["mmBERT-base", "original", 0.631958, 0.915216, 0.922325, 5],
+  ["mmBERT-base", "natural", 0.621619, 0.754347, 0.855209, 5],
+  ["mmBERT-base", "rule-based", 0.615531, 0.806674, 0.868855, 5],
+  ["HingMBERT 1B", "original", 0.659060, 0.574515, 0.776434, 5],
+  ["HingMBERT 1B", "natural", 0.655428, 0.490333, 0.723666, 5],
+  ["HingMBERT 1B", "rule-based", 0.649257, 0.502357, 0.730820, 5],
+  ["HingMBERT 2B (ours)", "original", 0.659066, 0.552983, 0.711246, 5],
+  ["HingMBERT 2B (ours)", "natural", 0.656089, 0.483868, 0.685175, 5],
+  ["HingMBERT 2B (ours)", "rule-based", 0.656118, 0.472029, 0.659980, 5],
+  ["HingRoBERTa", "original", 0.680001, 0.297410, 0.589980, 5],
+  ["HingRoBERTa", "natural", 0.671439, 0.207696, 0.505371, 5],
+  ["HingRoBERTa", "rule-based", 0.671894, 0.223300, 0.511072, 5],
+];
+// H1, H2 and H5 chart data, from the pipeline database by final_data.py, embedded by build.sh.
+const FINAL = {"h1": {"kinds": ["consonant reduction", "final vowel extension", "character repetition", "natural", "vowel deletion", "insertion", "deletion", "transposition", "keyboard", "substitution", "internal swap", "word removed", "random letters"], "loss": {"mmBERT-base": [0.173, 0.174, 0.335, 0.275, 0.342, 0.506, 0.34, 0.462, 0.521, 0.523, 0.65, 0.636, 0.726], "HingMBERT 1B": [-0.045, 0.278, 0.346, 0.408, 0.306, 0.488, 0.561, 0.57, 0.64, 0.64, 0.728, 0.777, 0.83], "HingMBERT 2B (ours)": [-0.007, 0.074, 0.011, 0.071, 0.145, 0.226, 0.327, 0.333, 0.32, 0.363, 0.306, 0.551, 0.603], "HingRoBERTa": [0.03, 0.179, 0.34, 0.386, 0.33, 0.458, 0.484, 0.503, 0.56, 0.547, 0.679, 0.663, 0.732], "word TF-IDF": [0.364, 0.434, 0.345, 0.396, 0.447, 0.38, 0.428, 0.425, 0.361, 0.422, 0.682, 0.349, 0.388], "character TF-IDF": [0.103, -0.108, -0.085, 0.191, 0.286, -0.066, 0.081, 0.189, 0.133, 0.062, 0.273, 0.376, 0.375]}, "ldr": {"mmBERT-base": [0.587, 0.732, 0.739, 0.915, 0.734, 0.946, 0.795, 0.896, 1.001, 0.998, 0.853, 0.847, 1.153], "HingMBERT 1B": [0.524, 0.401, 0.543, 0.575, 0.566, 0.788, 0.682, 0.784, 0.863, 0.872, 0.718, 0.909, 1.091], "HingMBERT 2B (ours)": [0.405, 0.423, 0.527, 0.553, 0.494, 0.769, 0.605, 0.717, 0.75, 0.783, 0.667, 0.989, 1.011], "HingRoBERTa": [0.166, 0.102, 0.298, 0.297, 0.389, 0.564, 0.514, 0.591, 0.707, 0.727, 0.579, 0.99, 1.01], "word TF-IDF": [0.766, 1.192, 0.969, 1.155, 1.156, 0.895, 1.205, 1.06, 1.052, 1.047, 0.962, 0.939, 1.06], "character TF-IDF": [0.222, 0.682, 0.531, 0.881, 0.539, 0.738, 0.599, 0.884, 0.855, 0.856, 0.854, 0.772, 1.228]}}, "h2": {"loss": {"1": {"natural": {"HingMBERT 1B": 0.339, "HingMBERT 2B (ours)": 0.044, "HingRoBERTa": 0.348, "character TF-IDF": 0.082, "mmBERT-base": 0.178, "word TF-IDF": 0.35}, "consonant reduction": {"HingMBERT 1B": -0.045, "HingMBERT 2B (ours)": -0.007, "HingRoBERTa": 0.03, "character TF-IDF": 0.103, "mmBERT-base": 0.173, "word TF-IDF": 0.364}, "final vowel extension": {"HingMBERT 1B": 0.278, "HingMBERT 2B (ours)": 0.074, "HingRoBERTa": 0.179, "character TF-IDF": -0.108, "mmBERT-base": 0.174, "word TF-IDF": 0.434}, "character repetition": {"HingMBERT 1B": 0.346, "HingMBERT 2B (ours)": 0.011, "HingRoBERTa": 0.34, "character TF-IDF": -0.085, "mmBERT-base": 0.335, "word TF-IDF": 0.345}, "vowel deletion": {"HingMBERT 1B": 0.306, "HingMBERT 2B (ours)": 0.145, "HingRoBERTa": 0.33, "character TF-IDF": 0.286, "mmBERT-base": 0.342, "word TF-IDF": 0.447}, "insertion": {"HingMBERT 1B": 0.488, "HingMBERT 2B (ours)": 0.226, "HingRoBERTa": 0.458, "character TF-IDF": -0.066, "mmBERT-base": 0.506, "word TF-IDF": 0.38}, "deletion": {"HingMBERT 1B": 0.561, "HingMBERT 2B (ours)": 0.327, "HingRoBERTa": 0.484, "character TF-IDF": 0.081, "mmBERT-base": 0.34, "word TF-IDF": 0.428}, "keyboard": {"HingMBERT 1B": 0.64, "HingMBERT 2B (ours)": 0.32, "HingRoBERTa": 0.56, "character TF-IDF": 0.133, "mmBERT-base": 0.521, "word TF-IDF": 0.361}, "substitution": {"HingMBERT 1B": 0.64, "HingMBERT 2B (ours)": 0.363, "HingRoBERTa": 0.547, "character TF-IDF": 0.062, "mmBERT-base": 0.523, "word TF-IDF": 0.422}}, "2": {"natural": {"HingMBERT 1B": 0.419, "HingMBERT 2B (ours)": -0.0, "HingRoBERTa": 0.256, "character TF-IDF": 0.158, "mmBERT-base": 0.326, "word TF-IDF": 0.396}, "transposition": {"HingMBERT 1B": 0.57, "HingMBERT 2B (ours)": 0.333, "HingRoBERTa": 0.503, "character TF-IDF": 0.189, "mmBERT-base": 0.462, "word TF-IDF": 0.425}, "internal swap": {"HingMBERT 1B": 0.728, "HingMBERT 2B (ours)": 0.306, "HingRoBERTa": 0.679, "character TF-IDF": 0.273, "mmBERT-base": 0.65, "word TF-IDF": 0.682}}}, "ldr": {"1": {"natural": {"HingMBERT 1B": 0.528, "HingMBERT 2B (ours)": 0.49, "HingRoBERTa": 0.266, "character TF-IDF": 0.775, "mmBERT-base": 0.863, "word TF-IDF": 1.179}, "consonant reduction": {"HingMBERT 1B": 0.524, "HingMBERT 2B (ours)": 0.405, "HingRoBERTa": 0.166, "character TF-IDF": 0.222, "mmBERT-base": 0.587, "word TF-IDF": 0.766}, "final vowel extension": {"HingMBERT 1B": 0.401, "HingMBERT 2B (ours)": 0.423, "HingRoBERTa": 0.102, "character TF-IDF": 0.682, "mmBERT-base": 0.732, "word TF-IDF": 1.192}, "character repetition": {"HingMBERT 1B": 0.543, "HingMBERT 2B (ours)": 0.527, "HingRoBERTa": 0.298, "character TF-IDF": 0.531, "mmBERT-base": 0.739, "word TF-IDF": 0.969}, "vowel deletion": {"HingMBERT 1B": 0.566, "HingMBERT 2B (ours)": 0.494, "HingRoBERTa": 0.389, "character TF-IDF": 0.539, "mmBERT-base": 0.734, "word TF-IDF": 1.156}, "insertion": {"HingMBERT 1B": 0.788, "HingMBERT 2B (ours)": 0.769, "HingRoBERTa": 0.564, "character TF-IDF": 0.738, "mmBERT-base": 0.946, "word TF-IDF": 0.895}, "deletion": {"HingMBERT 1B": 0.682, "HingMBERT 2B (ours)": 0.605, "HingRoBERTa": 0.514, "character TF-IDF": 0.599, "mmBERT-base": 0.795, "word TF-IDF": 1.205}, "keyboard": {"HingMBERT 1B": 0.863, "HingMBERT 2B (ours)": 0.75, "HingRoBERTa": 0.707, "character TF-IDF": 0.855, "mmBERT-base": 1.001, "word TF-IDF": 1.052}, "substitution": {"HingMBERT 1B": 0.872, "HingMBERT 2B (ours)": 0.783, "HingRoBERTa": 0.727, "character TF-IDF": 0.856, "mmBERT-base": 0.998, "word TF-IDF": 1.047}}, "2": {"natural": {"HingMBERT 1B": 0.58, "HingMBERT 2B (ours)": 0.573, "HingRoBERTa": 0.317, "character TF-IDF": 0.881, "mmBERT-base": 0.934, "word TF-IDF": 1.136}, "transposition": {"HingMBERT 1B": 0.784, "HingMBERT 2B (ours)": 0.717, "HingRoBERTa": 0.591, "character TF-IDF": 0.884, "mmBERT-base": 0.896, "word TF-IDF": 1.06}, "internal swap": {"HingMBERT 1B": 0.718, "HingMBERT 2B (ours)": 0.667, "HingRoBERTa": 0.579, "character TF-IDF": 0.854, "mmBERT-base": 0.853, "word TF-IDF": 0.962}}}}, "h5": {"mean": {"natural": {"mmBERT-base": [0.3816, 0.4745, 0.5476, 0.5719, 0.6073, 0.6287, 0.6554, 0.6403, 0.6518, 0.6527, 0.6445, 0.6552, 0.6672, 0.6585, 0.6487, 0.6579, 0.6535, 0.6502, 0.6542, 0.6977, 0.7005, 0.6662, 0.6352, 0.605], "HingMBERT 1B": [0.3873, 0.5183, 0.604, 0.6266, 0.6646, 0.6818, 0.6979, 0.6862, 0.6997, 0.7098, 0.7061, 0.7142, 0.726, 0.6719, 0.6649, 0.6795, 0.6765, 0.673, 0.6837, 0.7098, 0.7051, 0.6869, 0.6687, 0.6665], "HingMBERT 2B (ours)": [0.3899, 0.7926, 0.8582, 0.8605, 0.8706, 0.874, 0.8702, 0.8675, 0.8726, 0.8804, 0.891, 0.8983, 0.9053, 0.8348, 0.8343, 0.8359, 0.8371, 0.8358, 0.8286, 0.8234, 0.8161, 0.8002, 0.7487, 0.7197]}, "rule-based": {"mmBERT-base": [0.3956, 0.482, 0.5504, 0.5735, 0.6075, 0.6258, 0.6472, 0.6256, 0.6318, 0.6321, 0.6209, 0.6298, 0.6418, 0.6336, 0.6226, 0.6335, 0.6288, 0.6235, 0.6271, 0.6759, 0.6799, 0.6444, 0.6196, 0.5911], "HingMBERT 1B": [0.3942, 0.5184, 0.5991, 0.6198, 0.6541, 0.662, 0.6663, 0.6356, 0.6359, 0.6415, 0.6299, 0.636, 0.649, 0.5911, 0.5821, 0.6035, 0.5987, 0.5927, 0.6072, 0.6456, 0.6399, 0.6207, 0.6155, 0.616], "HingMBERT 2B (ours)": [0.3526, 0.78, 0.8485, 0.8508, 0.8612, 0.8632, 0.8557, 0.8486, 0.8496, 0.8554, 0.8658, 0.8726, 0.8802, 0.8142, 0.8128, 0.8152, 0.8161, 0.814, 0.8052, 0.8022, 0.7925, 0.7731, 0.7168, 0.6779]}, "random letters": {"mmBERT-base": [0.1541, 0.2711, 0.3695, 0.3996, 0.458, 0.4832, 0.5052, 0.4771, 0.4875, 0.4897, 0.4775, 0.4864, 0.5012, 0.5012, 0.4894, 0.5057, 0.5032, 0.4999, 0.511, 0.5796, 0.594, 0.5518, 0.5326, 0.4864], "HingMBERT 1B": [0.1486, 0.3181, 0.4336, 0.459, 0.5152, 0.5242, 0.5208, 0.4717, 0.4684, 0.4738, 0.455, 0.4625, 0.4823, 0.4254, 0.4164, 0.4507, 0.4483, 0.4434, 0.4724, 0.5354, 0.5384, 0.52, 0.5318, 0.5214], "HingMBERT 2B (ours)": [0.0911, 0.7002, 0.7932, 0.7945, 0.8091, 0.8113, 0.7986, 0.7843, 0.7824, 0.7887, 0.8022, 0.8099, 0.8206, 0.7488, 0.7469, 0.7507, 0.7525, 0.7498, 0.7385, 0.7365, 0.7249, 0.7021, 0.6356, 0.57]}}, "p25": {"natural": {"mmBERT-base": [0.2605, 0.3615, 0.4501, 0.4741, 0.5148, 0.5391, 0.5722, 0.5596, 0.5689, 0.5712, 0.5618, 0.5766, 0.5923, 0.5831, 0.5705, 0.5815, 0.5792, 0.5724, 0.5823, 0.6381, 0.6405, 0.5998, 0.5551, 0.5161], "HingMBERT 1B": [0.2605, 0.4176, 0.5199, 0.5432, 0.5951, 0.6142, 0.6297, 0.6186, 0.634, 0.6427, 0.6354, 0.6474, 0.6553, 0.596, 0.5882, 0.6055, 0.5997, 0.6003, 0.6139, 0.6464, 0.6402, 0.6211, 0.5995, 0.5987], "HingMBERT 2B (ours)": [0.2623, 0.735, 0.8184, 0.8226, 0.8357, 0.8412, 0.8377, 0.8342, 0.8401, 0.8493, 0.8617, 0.872, 0.8805, 0.8568, 0.8581, 0.8611, 0.8622, 0.8592, 0.8483, 0.8384, 0.8275, 0.8003, 0.7167, 0.6635]}, "rule-based": {"mmBERT-base": [0.2692, 0.3578, 0.437, 0.4607, 0.5013, 0.5217, 0.5468, 0.5315, 0.5335, 0.5364, 0.5241, 0.5322, 0.5511, 0.5436, 0.5338, 0.5482, 0.5435, 0.5386, 0.5423, 0.6094, 0.616, 0.574, 0.5335, 0.4945], "HingMBERT 1B": [0.2685, 0.4013, 0.4988, 0.5245, 0.5665, 0.576, 0.5815, 0.5504, 0.5506, 0.5615, 0.5474, 0.559, 0.5778, 0.5242, 0.5176, 0.5446, 0.5389, 0.5339, 0.5481, 0.5903, 0.5841, 0.558, 0.5453, 0.5438], "HingMBERT 2B (ours)": [0.2177, 0.7051, 0.7953, 0.7994, 0.8145, 0.8195, 0.8143, 0.806, 0.8089, 0.8187, 0.8302, 0.8382, 0.8482, 0.8364, 0.8339, 0.8366, 0.8372, 0.8349, 0.8221, 0.8149, 0.8018, 0.7739, 0.6927, 0.6247]}, "random letters": {"mmBERT-base": [0.107, 0.21, 0.3032, 0.3365, 0.3903, 0.4148, 0.4453, 0.4253, 0.4271, 0.4331, 0.4131, 0.4201, 0.4426, 0.4384, 0.428, 0.4446, 0.4417, 0.4381, 0.4485, 0.531, 0.545, 0.4908, 0.4503, 0.4022], "HingMBERT 1B": [0.0994, 0.2561, 0.3737, 0.4042, 0.4603, 0.469, 0.4731, 0.43, 0.4258, 0.4333, 0.4098, 0.4159, 0.4388, 0.3809, 0.3737, 0.4026, 0.3991, 0.3937, 0.4278, 0.4916, 0.4948, 0.4675, 0.4648, 0.4516], "HingMBERT 2B (ours)": [0.0354, 0.6351, 0.7458, 0.7499, 0.7673, 0.7741, 0.7675, 0.7562, 0.7565, 0.765, 0.7791, 0.7886, 0.8013, 0.784, 0.7811, 0.787, 0.7875, 0.7829, 0.768, 0.7632, 0.7486, 0.7161, 0.6193, 0.5304]}}, "p75": {"natural": {"mmBERT-base": [0.5036, 0.5752, 0.6385, 0.6654, 0.691, 0.7153, 0.7384, 0.7169, 0.7283, 0.7296, 0.7231, 0.7326, 0.7372, 0.7332, 0.7227, 0.7332, 0.7258, 0.7261, 0.7289, 0.7604, 0.7612, 0.7354, 0.7147, 0.6918], "HingMBERT 1B": [0.4971, 0.6124, 0.6807, 0.7035, 0.7306, 0.746, 0.7656, 0.752, 0.7677, 0.7761, 0.7771, 0.7839, 0.7964, 0.772, 0.7641, 0.7715, 0.7703, 0.7679, 0.7746, 0.7962, 0.7915, 0.7732, 0.7543, 0.7392], "HingMBERT 2B (ours)": [0.4872, 0.8582, 0.9052, 0.9063, 0.9134, 0.9134, 0.9082, 0.904, 0.9072, 0.9134, 0.9229, 0.9278, 0.9336, 0.9287, 0.9287, 0.9294, 0.931, 0.9294, 0.9215, 0.9134, 0.906, 0.8906, 0.8409, 0.7917]}, "rule-based": {"mmBERT-base": [0.5417, 0.6197, 0.6763, 0.6909, 0.7185, 0.7348, 0.755, 0.7258, 0.7328, 0.7305, 0.7213, 0.7265, 0.7352, 0.7247, 0.7113, 0.7227, 0.7172, 0.7109, 0.7123, 0.75, 0.7488, 0.719, 0.7057, 0.6847], "HingMBERT 1B": [0.5387, 0.6434, 0.707, 0.7226, 0.7464, 0.7529, 0.7536, 0.7159, 0.716, 0.7177, 0.7076, 0.7154, 0.7221, 0.6716, 0.6608, 0.6833, 0.6818, 0.6738, 0.6875, 0.7233, 0.7188, 0.7005, 0.6963, 0.6941], "HingMBERT 2B (ours)": [0.5069, 0.8643, 0.9088, 0.9076, 0.914, 0.9122, 0.9026, 0.894, 0.8928, 0.8958, 0.9029, 0.907, 0.9132, 0.9027, 0.9025, 0.9043, 0.9046, 0.9037, 0.8934, 0.8886, 0.8777, 0.8617, 0.8066, 0.7408]}, "random letters": {"mmBERT-base": [0.195, 0.3277, 0.4244, 0.4538, 0.5161, 0.5432, 0.5653, 0.5251, 0.5447, 0.5447, 0.5355, 0.5462, 0.5583, 0.5634, 0.5509, 0.5654, 0.5614, 0.5589, 0.5721, 0.6292, 0.645, 0.6111, 0.6118, 0.5664], "HingMBERT 1B": [0.1935, 0.3727, 0.4858, 0.5065, 0.5633, 0.5728, 0.5682, 0.5107, 0.508, 0.5101, 0.4927, 0.5006, 0.5215, 0.4877, 0.4783, 0.5202, 0.5176, 0.5117, 0.5452, 0.6096, 0.6149, 0.5974, 0.615, 0.5948], "HingMBERT 2B (ours)": [0.1453, 0.7699, 0.8442, 0.8412, 0.854, 0.8519, 0.8333, 0.8135, 0.8079, 0.8119, 0.8255, 0.8317, 0.8402, 0.8413, 0.8399, 0.8441, 0.8471, 0.8451, 0.8321, 0.8288, 0.8167, 0.7963, 0.7357, 0.6277]}}, "below_0_3": {"natural": {"mmBERT-base": [0.398, 0.05, 0.002, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.001, 0.001, 0.001, 0.002, 0.001, 0.0, 0.0, 0.001, 0.003, 0.002], "HingMBERT 1B": [0.381, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.023, 0.025, 0.024, 0.025, 0.024, 0.023, 0.019, 0.02, 0.02, 0.019, 0.003], "HingMBERT 2B (ours)": [0.351, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.042, 0.042, 0.042, 0.042, 0.041, 0.041, 0.041, 0.04, 0.041, 0.039, 0.006]}, "rule-based": {"mmBERT-base": [0.46, 0.015, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.002, 0.002, 0.001, 0.0, 0.0, 0.0, 0.0, 0.004], "HingMBERT 1B": [0.479, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.025, 0.024, 0.026, 0.026, 0.024, 0.019, 0.02, 0.022, 0.019, 0.006], "HingMBERT 2B (ours)": [0.563, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.047, 0.047, 0.047, 0.047, 0.047, 0.048, 0.047, 0.046, 0.047, 0.046, 0.007]}, "random letters": {"mmBERT-base": [0.98, 0.635, 0.234, 0.097, 0.003, 0.0, 0.0, 0.0, 0.0, 0.0, 0.006, 0.006, 0.003, 0.012, 0.018, 0.014, 0.019, 0.023, 0.012, 0.001, 0.001, 0.005, 0.015, 0.04], "HingMBERT 1B": [0.982, 0.472, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.008, 0.006, 0.007, 0.104, 0.113, 0.093, 0.094, 0.095, 0.078, 0.058, 0.057, 0.062, 0.054, 0.025], "HingMBERT 2B (ours)": [0.987, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.068, 0.068, 0.068, 0.068, 0.068, 0.068, 0.068, 0.069, 0.07, 0.07, 0.014]}}}};
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function svgEl(tag, attrs, text) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+// A model keeps its colour in every figure; the TF-IDF baselines thin, grey, dashed.
+const MODEL_COLOURS = {"mmBERT-base": "#7f7f7f", "HingMBERT 1B": "#ff7f0e", "HingMBERT 2B (ours)": "#1f77b4", "HingRoBERTa": "#2ca02c"};
+const colourOf = name => MODEL_COLOURS[name] || "var(--line)";
+const legend = names => names.map(n => `<span style="white-space:nowrap"><span style="color:${colourOf(n)}">●</span> ${n}</span>`).join(" ");
+
+function caption(fig, html) {
+  const cap = document.createElement("figcaption");
+  cap.innerHTML = html;
+  fig.append(cap);
+}
+
+// One line per model over the kinds of change; x labels only on the lower chart, so the two share one axis.
+function kindChart(fig, kinds, series, yTitle, withLabels) {
+  const W = 420, H = withLabels ? 302 : 160, left = 34, right = 6, top = 22, bottom = withLabels ? 150 : 8;
+  const all = Object.values(series).flat();
+  const yMin = Math.min(0, ...all), yMax = Math.max(...all);
+  const x = i => left + (i + 0.5) * (W - left - right) / kinds.length;
+  const y = v => top + (yMax - v) * (H - top - bottom) / (yMax - yMin);
+  const svg = svgEl("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": yTitle + " by kind of change, one line per model"});
+  svg.append(svgEl("line", {class: "axis", x1: left, y1: y(0), x2: W - right, y2: y(0)}));
+  for (const v of [0, yMax]) svg.append(svgEl("text", {class: "svgt", x: left - 4, y: y(v) + 4, "text-anchor": "end"}, v.toFixed(1)));
+  svg.append(svgEl("text", {class: "svgt", x: 0, y: 12}, yTitle));
+  // Grey models first so the coloured ones sit on top.
+  const names = Object.keys(series).sort((a, b) => (a in MODEL_COLOURS) - (b in MODEL_COLOURS));
+  for (const name of names) {
+    const bold = name in MODEL_COLOURS;
+    svg.append(svgEl("polyline", {points: series[name].map((v, i) => `${x(i)},${y(v)}`).join(" "), fill: "none", stroke: colourOf(name), "stroke-width": bold ? 2.5 : 1.2, "stroke-dasharray": bold ? "none" : "3 3"}));
+  }
+  if (withLabels) kinds.forEach((k, i) => svg.append(svgEl("text", {class: k === "natural" ? "svgt big" : "svgt", x: x(i) + 4, y: H - bottom + 6, "text-anchor": "end", transform: `rotate(-90 ${x(i) + 4} ${H - bottom + 6})`}, k)));
+  fig.append(svg);
+}
+
+// One row per kind at each edit distance (natural first), one mark per model, so each model's natural dot reads against its function dots.
+const TFIDF_SHAPES = {"word TF-IDF": "square", "character TF-IDF": "diamond"};
+function modelMark(name, cx, cy, label) {
+  const shape = TFIDF_SHAPES[name];
+  const mark = shape === "square" ? svgEl("rect", {x: cx - 4, y: cy - 4, width: 8, height: 8, fill: "none", stroke: "var(--muted)", "stroke-width": 1.5})
+    : shape === "diamond" ? svgEl("path", {d: `M${cx} ${cy - 5}L${cx + 5} ${cy}L${cx} ${cy + 5}L${cx - 5} ${cy}Z`, fill: "none", stroke: "var(--muted)", "stroke-width": 1.5})
+    : svgEl("circle", {cx, cy, r: 5, fill: colourOf(name), stroke: "var(--card)", "stroke-width": 1.5});
+  mark.append(svgEl("title", {}, label));
+  return mark;
+}
+// Each measure has its own axis and reference line: erasure for LDR, zero for macro-F1 lost, which can go below it.
+const H2_MEASURES = {
+  ldr: {name: "LDR", axisTitle: "LDR", step: 0.5, reference: 1, referenceLabel: "1 = erasure",
+        caption: "<a class='term' href='#g-ldr'>LDR</a>, summed over swaps and seeds; original training."},
+  loss: {name: "macro-F1 lost", axisTitle: "points (1 point = 0.01 macro-F1)", step: 0.25, reference: 0,
+         caption: "<a class='term' href='#g-f1-lost'>macro-F1 lost</a> to one swap of the kind at that edit distance, points, mean over seeds; original training."},
+};
+function distanceChart(panel, byDistance, measure) {
+  const W = 420, rowH = 19, headH = 22, left = 150, right = 14;
+  const rowCount = Object.values(byDistance).reduce((n, kinds) => n + Object.keys(kinds).length, 0);
+  const H = Object.keys(byDistance).length * headH + rowCount * rowH + 44;
+  const values = Object.values(byDistance).flatMap(kinds => Object.values(kinds).flatMap(Object.values));
+  const xMin = Math.floor(Math.min(0, ...values) / measure.step) * measure.step;
+  const xMax = Math.ceil(Math.max(...values) / measure.step) * measure.step;
+  const x = v => left + (v - xMin) * (W - left - right) / (xMax - xMin);
+  const svg = svgEl("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${measure.name} by kind of change at edit distance 1 and 2, one mark per model`});
+  const axisY = H - 38;
+  // Marks go in their own layer, so the reference line runs over the natural band but under the marks.
+  const marks = svgEl("g", {});
+  let y = 0;
+  for (const distance in byDistance) {
+    svg.append(svgEl("text", {class: "svgt big", x: 0, y: y + 15}, `edit distance ${distance}`));
+    y += headH;
+    for (const kind in byDistance[distance]) {
+      const cy = y + rowH / 2;
+      if (kind === "natural") svg.append(svgEl("rect", {x: 0, y, width: W, height: rowH, fill: "var(--band)"}));
+      svg.append(svgEl("text", {class: kind === "natural" ? "svgt big" : "svgt", x: left - 8, y: cy + 4, "text-anchor": "end"}, kind));
+      for (const [model, value] of Object.entries(byDistance[distance][kind]))
+        marks.append(modelMark(model, x(value), cy, `${model}, ${kind}, edit distance ${distance}: ${measure.name} ${value.toFixed(3)}`));
+      y += rowH;
+    }
+  }
+  svg.append(svgEl("line", measure.referenceLabel ? {x1: x(measure.reference), y1: 0, x2: x(measure.reference), y2: axisY, stroke: "var(--faint)", "stroke-width": 1.5, "stroke-dasharray": "4 3"}
+    : {class: "axis", x1: x(measure.reference), y1: 0, x2: x(measure.reference), y2: axisY}));
+  svg.append(marks);
+  svg.append(svgEl("line", {class: "axis", x1: left, y1: axisY, x2: W - right, y2: axisY}));
+  for (let v = xMin; v <= xMax + 1e-9; v += measure.step) svg.append(svgEl("text", {class: "svgt", x: x(v), y: axisY + 16, "text-anchor": "middle"}, v.toFixed(measure.step < 0.5 ? 2 : 1)));
+  svg.append(svgEl("text", {class: "svgt", x: W - right, y: H - 4, "text-anchor": "end"}, measure.axisTitle));
+  if (measure.referenceLabel) svg.append(svgEl("text", {class: "svgt", x: x(measure.reference) - 4, y: 15, "text-anchor": "end"}, measure.referenceLabel));
+  panel.append(svg);
+}
+
+// The same values as a table, for readers who cannot hover the marks.
+function distanceTable(panel, byDistance, models) {
+  const rows = Object.entries(byDistance).flatMap(([distance, kinds]) => Object.entries(kinds).map(([kind, values]) =>
+    `<tr><td>${distance}</td><td>${kind}</td>${models.map(m => `<td>${values[m].toFixed(3)}</td>`).join("")}</tr>`));
+  const table = document.createElement("details");
+  table.innerHTML = `<summary>Values</summary><div class="scroll"><table><thead><tr><th>Edit distance</th><th>Kind</th>${models.map(m => `<th>${m}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  panel.append(table);
+}
+
+const h1Figure = document.getElementById("fig-h1");
+kindChart(h1Figure, FINAL.h1.kinds, FINAL.h1.loss, "points lost (1 point = 0.01 macro-F1), mean over seeds", false);
+kindChart(h1Figure, FINAL.h1.kinds, FINAL.h1.ldr, "LDR, summed over swaps and seeds", true);
+caption(h1Figure, legend(Object.keys(MODEL_COLOURS)) + ' · dashed: TF-IDF');
+
+// H2: one tab per measure, the same rows and marks in each, so the two read against each other.
+const h2Models = Object.keys(FINAL.h2.ldr[1].natural);
+for (const key in H2_MEASURES) {
+  const panel = document.getElementById("h2-" + key);
+  distanceChart(panel, FINAL.h2[key], H2_MEASURES[key]);
+  caption(panel, legend(Object.keys(MODEL_COLOURS)) + " · <span style='white-space:nowrap'>□ word TF-IDF</span> · <span style='white-space:nowrap'>◇ character TF-IDF</span><br>" + H2_MEASURES[key].caption + " Functions exist at edit distance 1 or 2 only.");
+  distanceTable(panel, FINAL.h2[key], h2Models);
+}
+const h2Tabs = [...document.querySelectorAll("#fig-h2 [role=tab]")];
+function selectTab(chosen) {
+  // The Values table stays open or closed across tabs, so a reader comparing numbers keeps them in view.
+  const valuesOpen = document.querySelector("#fig-h2 [role=tabpanel]:not([hidden]) details").open;
+  for (const tab of h2Tabs) {
+    const selected = tab === chosen;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    const panel = document.getElementById(tab.getAttribute("aria-controls"));
+    panel.hidden = !selected;
+    panel.querySelector("details").open = valuesOpen;
+  }
+}
+document.getElementById("h2-loss").hidden = true;
+for (const tab of h2Tabs) {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", event => {
+    const step = {ArrowRight: 1, ArrowLeft: -1}[event.key];
+    const index = event.key === "Home" ? 0 : event.key === "End" ? h2Tabs.length - 1
+      : step ? (h2Tabs.indexOf(tab) + step + h2Tabs.length) % h2Tabs.length : null;
+    if (index === null) return;
+    event.preventDefault();
+    selectTab(h2Tabs[index]);
+    h2Tabs[index].focus();
+  });
+}
+
+// H5 marks a model by shape as well as colour, since its lines and bands cross.
+const H5_SHAPES = {"mmBERT-base": "triangle", "HingMBERT 1B": "square", "HingMBERT 2B (ours)": "circle"};
+const H5_MARKER_LAYERS = [0, 6, 12, 18, 23];
+// The embedding and first layers have ordinary low cosines that the 0.3 line would count, so the strip starts later.
+const H5_STRIP_FROM = 6;
+const layerName = l => l === 0 ? "embedding" : l === 23 ? "final norm" : `layer ${l}`;
+const percent = v => (100 * v).toFixed(1) + "%";
+
+function shapeMark(name, cx, cy, r) {
+  const ring = {fill: colourOf(name), stroke: "var(--card)", "stroke-width": 1.5};
+  return H5_SHAPES[name] === "circle" ? svgEl("circle", {cx, cy, r, ...ring})
+    : H5_SHAPES[name] === "square" ? svgEl("rect", {x: cx - r * 0.9, y: cy - r * 0.9, width: r * 1.8, height: r * 1.8, ...ring})
+    : svgEl("path", {d: `M${cx} ${cy - r * 1.15}L${cx + r * 1.1} ${cy + r * 0.8}L${cx - r * 1.1} ${cy + r * 0.8}Z`, ...ring});
+}
+
+// One small panel per kind group, x = layer, on one shared 0 to 1 scale: per model the mean over words as a line over the
+// middle 50% of words as a band; under it a strip with the share of words below 0.3, on one scale shared by the three
+// panels and labelled in the first only, so each strip also names its own peak.
+function layerChart(panel, group, h5) {
+  const W = 300, H = 296, left = 30, right = 8, top = 22, plotH = 146, stripTop = 212, stripH = 54, layers = 24;
+  const models = Object.keys(h5.mean[group]);
+  const x = l => left + l * (W - left - right) / (layers - 1);
+  const y = v => top + (1 - v) * plotH;
+  const stripShares = byModel => Object.values(byModel).flatMap(shares => shares.slice(H5_STRIP_FROM));
+  const stripMax = Math.ceil(Math.max(...Object.values(h5.below_0_3).flatMap(stripShares)) / 0.05) * 0.05;
+  const labelled = group === Object.keys(h5.mean)[0];
+  const yStrip = v => stripTop + (stripMax - v) * stripH / stripMax;
+  const coords = (values, yOf, from = 0) => values.slice(from).map((v, i) => `${x(from + i)},${yOf(v)}`);
+  const points = (values, yOf, from) => coords(values, yOf, from).join(" ");
+  const svg = svgEl("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${group}: word-state cosine by layer, one line per model over the middle 50% of words; strip: share of words below 0.3 from layer ${H5_STRIP_FROM}`});
+  svg.append(svgEl("text", {class: "svgt big", x: left, y: 13}, group));
+  svg.append(svgEl("line", {class: "axis", x1: left, y1: y(0), x2: W - right, y2: y(0)}));
+  for (const v of [0, 0.5, 1]) svg.append(svgEl("text", {class: "svgt", x: left - 4, y: y(v) + 4, "text-anchor": "end"}, v.toFixed(1)));
+  if (labelled) svg.append(svgEl("text", {class: "svgt", x: left, y: stripTop - 8}, `share below 0.3, from layer ${H5_STRIP_FROM}`));
+  svg.append(svgEl("text", {class: "svgt", x: W - right, y: stripTop - 8, "text-anchor": "end"}, `peak ${percent(Math.max(...stripShares(h5.below_0_3[group])))}`));
+  svg.append(svgEl("line", {class: "axis", x1: left, y1: yStrip(0), x2: W - right, y2: yStrip(0)}));
+  svg.append(svgEl("line", {class: "grid", x1: left, y1: yStrip(stripMax), x2: W - right, y2: yStrip(stripMax)}));
+  if (labelled) for (const v of [0, stripMax]) svg.append(svgEl("text", {class: "svgt", x: left - 4, y: yStrip(v) + 4, "text-anchor": "end"}, `${Math.round(100 * v)}%`));
+  for (const baseline of [y(0), yStrip(0)]) for (const [l, label] of [[0, "emb."], [6, "6"], [12, "12"], [18, "18"], [23, "norm"]])
+    svg.append(svgEl("text", {class: "svgt", x: x(l), y: baseline + 15, "text-anchor": l === 0 ? "start" : l === 23 ? "end" : "middle"}, label));
+  // Every band before any line, so no band veils another model's line.
+  for (const m of models) svg.append(svgEl("path", {class: "h5band", fill: colourOf(m),
+    d: `M${points(h5.p25[group][m], y)} L${coords(h5.p75[group][m], y).reverse().join(" ")}Z`}));
+  for (const m of models) {
+    svg.append(svgEl("polyline", {points: points(h5.mean[group][m], y), fill: "none", stroke: colourOf(m), "stroke-width": 2.5, "stroke-linejoin": "round"}));
+    svg.append(svgEl("polyline", {points: points(h5.below_0_3[group][m], yStrip, H5_STRIP_FROM), fill: "none", stroke: colourOf(m), "stroke-width": 2, "stroke-linejoin": "round"}));
+    for (const l of H5_MARKER_LAYERS) svg.append(shapeMark(m, x(l), y(h5.mean[group][m][l]), 4));
+    for (const l of H5_MARKER_LAYERS.filter(l => l >= H5_STRIP_FROM)) svg.append(shapeMark(m, x(l), yStrip(h5.below_0_3[group][m][l]), 3.2));
+  }
+  // Hover a layer for its values: one column per layer over both plots.
+  for (let l = 0; l < layers; l++) {
+    const half = (x(1) - x(0)) / 2;
+    const column = svgEl("rect", {class: "hit", x: x(l) - half, y: top, width: 2 * half, height: stripTop + stripH - top, fill: "transparent"});
+    column.append(svgEl("title", {}, `${group}, ${layerName(l)}\n` + models.map(m => `${m}: mean ${h5.mean[group][m][l].toFixed(4)}, middle 50% ${h5.p25[group][m][l].toFixed(4)} to ${h5.p75[group][m][l].toFixed(4)}, ${percent(h5.below_0_3[group][m][l])} of words below 0.3`).join("\n")));
+    svg.append(column);
+  }
+  panel.append(svg);
+}
+
+// A legend key drawn as the chart draws it: line with marker, or band.
+function h5Key(name, text) {
+  const svg = svgEl("svg", {class: "h5key", viewBox: "0 0 30 12", "aria-hidden": "true"});
+  if (name) {
+    svg.append(svgEl("line", {x1: 1, y1: 6, x2: 29, y2: 6, stroke: colourOf(name), "stroke-width": 2.5}));
+    svg.append(shapeMark(name, 15, 6, 4));
+  } else svg.append(svgEl("rect", {x: 1, y: 1, width: 28, height: 10, rx: 2, fill: "var(--ink)", opacity: 0.18}));
+  return `<span style="white-space:nowrap">${svg.outerHTML} ${text}</span>`;
+}
+
+// The plotted numbers, one table per kind group, for readers who cannot hover the chart.
+function layerTable(fig, h5) {
+  const models = Object.keys(h5.mean.natural);
+  const tables = Object.keys(h5.mean).map(group => {
+    const rows = h5.mean[group][models[0]].map((_, l) => `<tr><td>${layerName(l)}</td>` + models.map(m =>
+      [h5.mean, h5.p25, h5.p75].map(s => `<td>${s[group][m][l].toFixed(4)}</td>`).join("") + `<td>${percent(h5.below_0_3[group][m][l])}</td>`).join("") + "</tr>");
+    return `<table><caption>${group}</caption><thead><tr><th rowspan="2">Layer</th>${models.map(m => `<th class="span" colspan="4">${m}</th>`).join("")}</tr>`
+      + `<tr>${models.map(() => "<th>mean</th><th>25th pct</th><th>75th pct</th><th>below 0.3</th>").join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+  });
+  const details = document.createElement("details");
+  details.innerHTML = `<summary>Values</summary><p class="values-note">Over the 1,000 words, of word-state cosine: mean, 25th and 75th percentile, and share of words below 0.3 (the strip draws it from layer ${H5_STRIP_FROM}).</p><div class="scroll">${tables.join("")}</div>`;
+  fig.append(details);
+}
+
+const h5Figure = document.getElementById("fig-h5");
+const h5Panels = document.createElement("div");
+h5Panels.className = "panels";
+for (const group in FINAL.h5.mean) layerChart(h5Panels, group, FINAL.h5);
+h5Figure.append(h5Panels);
+caption(h5Figure, Object.keys(FINAL.h5.mean.natural).map(m => h5Key(m, m)).join(" · ") + " · " + h5Key(null, "middle 50% of words (25th to 75th percentile)")
+  + "<br>Line: mean <a class='term' href='#g-word-state'>word-state</a> <a class='term' href='#g-cosine'>cosine</a>; band: middle 50%; strip: share below 0.3."
+  + " Sample: 1,000 dev words × 3 seeds."
+  + " From layer 13 both HingMBERT models put one huge hidden state on a token; moving it on or off the changed word collapses that word's cosine: a few percent of words, dragging the mean down; most do not move.");
+layerTable(h5Figure, FINAL.h5);
+// What the caption leaves out, one click away.
+const h5Reading = document.createElement("details");
+h5Reading.innerHTML = `<summary>How to read this</summary><ul class="values-note">
+  <li>Sample: 1,000 dev words (the sampled slots) × 3 seeds, with 9,270 natural, 42,497 rule-based and 15,951 random-letter swaps at each seed.</li>
+  <li>A word's cosine is the mean over its swaps of the kind, then over the seeds; line, band and strip are then taken over the words. Band: 25th to 75th percentile.</li>
+  <li>The strip starts at layer ${H5_STRIP_FROM} because the embedding and first layers have ordinary low cosines that the 0.3 line would catch: up to layer 5 as many as 99% of a panel's words are below it; from layer 6 to 12, at most 0.8%. The 0.3 line was chosen after seeing the data.</li>
+  <li>The three strips share one scale, labelled in the first panel; the number above each strip's right end is its highest share.</li>
+  <li>x = layer: embedding, 1 to 22, final norm.</li></ul>`;
+h5Figure.append(h5Reading);
+
+// A cell with no run yet reads To do.
+// The model name heads its three rows only.
+document.getElementById("h3-rows").innerHTML = H3.map(([model, training, ...cells], row) =>
+  `<tr><td>${row % 3 ? "" : model}</td><td>${training}</td>` + cells.map((v, i) => `<td>${i === 3 ? (v ? v + " of 5" : "To do") : v === null ? "To do" : v.toFixed(3)}</td>`).join("") + "</tr>").join("");
+
+// Tapping a swap puts it into the real tweet, so the reader sees exactly one word change.
+const slot = document.getElementById("slot");
+document.querySelectorAll(".demo").forEach(b => b.addEventListener("click", () => {
+  const again = b.getAttribute("aria-pressed") === "true";
+  document.querySelectorAll(".demo").forEach(d => d.setAttribute("aria-pressed", "false"));
+  b.setAttribute("aria-pressed", String(!again));
+  slot.textContent = again ? "kahan" : b.dataset.word || "kahan";
+  slot.classList.toggle("gone", !again && b.dataset.word === "");
+}));
+
+// A foldout opens and closes from its button or its own Close.
+document.querySelectorAll(".toggle").forEach(toggle => {
+  const foldout = document.getElementById(toggle.getAttribute("aria-controls"));
+  function show(open) {
+    foldout.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+  toggle.addEventListener("click", () => show(foldout.hidden));
+  foldout.querySelector("[data-close-example]").addEventListener("click", () => show(false));
+});
+
+// Choosing a hypothesis lights its path, top to bottom, and opens its card under the map; choosing it again closes it.
+const cardsHint = document.getElementById("cards-hint");
+function choose(h) {
+  if (h) document.body.dataset.h = h; else delete document.body.dataset.h;
+  let order = 0;
+  document.querySelectorAll(".hp").forEach(el => {
+    const on = !!h && el.dataset.h.includes(h);
+    el.classList.toggle("on", on);
+    el.style.setProperty("--delay", on ? (order++ * 12) + "ms" : "0ms");
+  });
+  document.querySelectorAll(".end").forEach(b => {
+    const chosen = b.dataset.pick === h;
+    b.setAttribute("aria-pressed", String(chosen));
+    b.querySelector(".open").textContent = (chosen ? "Close H" : "Open H") + b.dataset.pick;
+  });
+  // The reader has found the buttons, so they stop beckoning for good.
+  if (h) document.body.dataset.seen = "";
+  document.querySelectorAll(".card").forEach(c => c.classList.toggle("on", c.dataset.card === h));
+  cardsHint.hidden = !!h;
+}
+function bringIntoView(h) {
+  document.getElementById("h" + h).scrollIntoView({block: "nearest"});
+}
+document.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => {
+  const h = b.dataset.pick === document.body.dataset.h ? "" : b.dataset.pick;
+  choose(h);
+  if (h) bringIntoView(h);
+}));
+// A term opens its definition in a popover by the term; the Definitions section is the one source and the fallback without JavaScript.
+const pop = document.getElementById("pop");
+let openTerm = null;
+function closePop() {
+  pop.hidden = true;
+  if (openTerm) openTerm.setAttribute("aria-expanded", "false");
+  openTerm = null;
+}
+function openPop(term, hash) {
+  const entry = document.getElementById(hash.slice(1));
+  pop.innerHTML = `<b>${entry.innerHTML}</b>${entry.nextElementSibling.innerHTML}<a class="more" href="#${entry.id}">in Definitions</a>`;
+  pop.setAttribute("aria-label", entry.firstChild.textContent.trim());
+  if (openTerm) openTerm.setAttribute("aria-expanded", "false");
+  openTerm = term;
+  term.setAttribute("aria-expanded", "true");
+  pop.hidden = false;
+  placePop();
+}
+function placePop() {
+  // Kept inside the viewport: clamped sideways, and above the term when there is no room below.
+  // The popover is outside the scaled page, so it stays full size and legible at any zoom.
+  const box = openTerm.getBoundingClientRect(), width = pop.offsetWidth, height = pop.offsetHeight;
+  const left = Math.min(Math.max(box.left, 12), document.documentElement.clientWidth - width - 12);
+  const top = box.bottom + 6 + height > innerHeight && box.top > height + 6 ? box.top - height - 6 : box.bottom + 6;
+  pop.style.left = left + scrollX + "px";
+  pop.style.top = top + scrollY + "px";
+  placeControls();
+}
+document.querySelectorAll(".term").forEach(t => {
+  t.setAttribute("role", "button");
+  t.setAttribute("aria-expanded", "false");
+  t.setAttribute("aria-controls", "pop");
+});
+document.addEventListener("click", event => {
+  const term = event.target.closest(".term");
+  if (term) {
+    event.preventDefault();
+    // A term inside the popover shows its definition in the same popover, still by the term first tapped.
+    if (term.closest("#pop")) openPop(openTerm, term.hash);
+    else if (term === openTerm) closePop();
+    else openPop(term, term.hash);
+  } else if (!event.target.closest("#pop") || event.target.closest(".more")) {
+    // A click outside, or on "in Definitions", which scrolls to the whole entry: the popover goes.
+    closePop();
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && openTerm) {
+    const term = openTerm;
+    closePop();
+    term.focus();
+  }
+  if (event.key === " " && event.target.matches(".term")) {
+    event.preventDefault();
+    event.target.click();
+  }
+});
+
+// Everyone gets the desktop layout. A phone opening the file gets it from the viewport meta; in a frame narrower than the
+// design width (the Hugging Face Space on a phone) the meta does nothing, so the page is shrunk to the frame's width.
+// The Space's host page forbids pinch-zoom (user-scalable=no) and a frame cannot zoom its host, so the page zooms itself:
+// a pinch, a double-tap or the buttons set the scale, and the frame's own scroll pans.
+const page = document.querySelector("main");
+const zoomControls = document.getElementById("zoom");
+const DESIGN_WIDTH = parseFloat(getComputedStyle(page).minWidth);
+const MAX_SCALE = 1.25;
+let fitScale = 1, pageScale = 1;
+// A transform keeps the layout height, so a negative margin gives back the space a shrunk page frees.
+function fitHeight() {
+  page.style.marginBottom = -page.offsetHeight * Math.max(0, 1 - pageScale) + "px";
+}
+// The page point under the anchor (in screen px) stays under it. Below the design width main starts at the document's left
+// edge, and below the frame bar while that shows.
+function setScale(scale, anchorX, anchorY) {
+  const top = page.offsetTop, anchorBelowTop = scrollY + anchorY - top;
+  const pointX = (scrollX + anchorX) / pageScale, pointY = anchorBelowTop / pageScale;
+  pageScale = Math.min(MAX_SCALE, Math.max(fitScale, scale));
+  page.style.transform = pageScale === 1 ? "" : `scale(${pageScale})`;
+  fitHeight();
+  // An anchor on the frame bar, which is not scaled, keeps the scroll where it is.
+  scrollTo(pointX * pageScale - anchorX, anchorBelowTop < 0 ? scrollY : pointY * pageScale + top - anchorY);
+  // The popover is not scaled with the page, so it follows its term.
+  if (openTerm) placePop();
+  placeControls();
+}
+// Resizing or rotating re-fits, unless the reader has zoomed.
+function fitToWidth() {
+  const zoomed = pageScale !== fitScale;
+  fitScale = Math.min(1, document.documentElement.clientWidth / DESIGN_WIDTH);
+  document.documentElement.classList.toggle("zoomable", fitScale < 1);
+  zoomControls.hidden = fitScale === 1;
+  setScale(zoomed ? pageScale : fitScale, 0, 0);
+}
+// The buttons sit in a bottom corner, and move to the top while they would cover the hypothesis row or the open popover.
+function placeControls() {
+  if (zoomControls.hidden) return;
+  zoomControls.classList.remove("top");
+  const box = zoomControls.getBoundingClientRect();
+  const covers = el => {
+    const r = el.getBoundingClientRect();
+    return !el.hidden && r.bottom > box.top && r.top < box.bottom && r.right > box.left && r.left < box.right;
+  };
+  zoomControls.classList.toggle("top", [...document.querySelectorAll(".end, #pop")].some(covers));
+  // At the top they sit under the frame bar while it is in view, so they never hide its text or its buttons.
+  const barBottom = frameBar.hidden ? 0 : frameBar.getBoundingClientRect().bottom;
+  zoomControls.style.top = zoomControls.classList.contains("top") && barBottom > 0 ? barBottom + 12 + "px" : "";
+}
+zoomControls.addEventListener("click", event => {
+  const step = event.target.dataset.zoom;
+  if (!step) return;
+  const centreX = document.documentElement.clientWidth / 2, centreY = innerHeight / 2;
+  setScale(step === "in" ? pageScale * 1.5 : step === "out" ? pageScale / 1.5 : fitScale, centreX, centreY);
+});
+// A page cannot leave its host's frame by itself, so in a frame a bar offers the page's own address in a tab of its own,
+// where the viewport meta and the browser's zoom apply. The address leaves out the query, where a host may put a
+// signature that must not travel in a shared link.
+const frameBar = document.getElementById("frame-bar");
+const fullPage = document.getElementById("full-page");
+const fullPageAddress = () => location.origin + location.pathname + location.hash;
+frameBar.hidden = window.self === window.top;
+fullPage.href = fullPageAddress();
+fullPage.addEventListener("click", () => fullPage.href = fullPageAddress());
+document.getElementById("frame-bar-close").addEventListener("click", () => {
+  frameBar.hidden = true;
+  placeControls();
+});
+
+let pinch = null, lastTap = 0;
+addEventListener("touchstart", event => {
+  if (fitScale === 1 || event.touches.length !== 2) return;
+  const [a, b] = event.touches;
+  pinch = {distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), scale: pageScale};
+});
+addEventListener("touchmove", event => {
+  if (!pinch || event.touches.length !== 2) return;
+  event.preventDefault();
+  const [a, b] = event.touches;
+  const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  setScale(pinch.scale * distance / pinch.distance, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+}, {passive: false});
+// A double-tap off any control toggles between the fit and the design size, at the tapped point.
+addEventListener("touchend", event => {
+  if (event.touches.length < 2) pinch = null;
+  if (fitScale === 1 || event.touches.length || event.target.closest("a, button, #pop, #zoom")) return;
+  if (event.timeStamp - lastTap > 300) {
+    lastTap = event.timeStamp;
+    return;
+  }
+  lastTap = 0;
+  event.preventDefault();
+  const tap = event.changedTouches[0];
+  setScale(pageScale < 1 ? 1 : fitScale, tap.clientX, tap.clientY);
+});
+fitToWidth();
+addEventListener("resize", fitToWidth);
+addEventListener("scroll", placeControls, {passive: true});
+new ResizeObserver(fitHeight).observe(page);
+
+// A link ending in #sel-h2 opens with H2 chosen.
+if (location.hash.startsWith("#sel-h")) {
+  choose(location.hash.slice(6));
+  bringIntoView(location.hash.slice(6));
+}
+</script>
+</body>
+</html>
