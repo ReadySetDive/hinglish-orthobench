@@ -25,9 +25,11 @@ share of random letters     (1 - cosine) / (1 - the cosine of random letters at 
             a slot without random letters is left out
 Averaged in this order: over a slot's swaps of the kind group (h5_slots, per seed), then over seeds, then over slots
 (h5_by_kind_group). The lowest and highest seed are each seed's mean over slots. The SD over slots is the sample standard
-deviation of the slots' values that the mean over slots averages. Of the word-state cosine also: the median over slots,
-and the mean and SD over the top 80% of slots (the highest ceil(0.8 x slots) values at that layer, ties broken by
-tweet id and position), for the massive activations that from layer 13 collapse the cosine at a minority of slots.
+deviation of the slots' values that the mean over slots averages. Of the word-state cosine also: the 25th percentile,
+median and 75th percentile over slots (interpolated linearly between the two nearest slots), the share of slots below
+0.3 (the collapsed slots), and the mean and SD over the top 80% of slots (the highest ceil(0.8 x slots) values at that
+layer, ties broken by tweet id and position), for the massive activations that from layer 13 collapse the cosine at a
+minority of slots.
 
 Incremental: swaps, loaded_logs, logged, outcomes and layer_cosine are kept between runs of this step, and each run loads only the
 logs not in the database yet, one log at a time, so memory holds one log whatever the number of runs. Every other table
@@ -266,7 +268,10 @@ database.execute("""CREATE OR REPLACE TABLE h5_slots AS
     SELECT p.*, (1 - p.word_cosine) / (1 - r.word_cosine) AS word_share_of_random
     FROM per_slot p LEFT JOIN (SELECT * FROM per_slot WHERE kind_group = 'random letters') r
         USING (model, seed, tweet_id, position, layer)""")
-database.execute("""CREATE OR REPLACE TABLE h5_by_kind_group AS
+# Separates the collapsed slots, whose word-state cosine falls to about -0.1, from ordinary low cosines; chosen after
+# looking at the data
+COLLAPSED_WORD_COSINE = 0.3
+database.execute(f"""CREATE OR REPLACE TABLE h5_by_kind_group AS
     WITH over_seeds AS (
         SELECT model, tweet_id, position, kind_group, layer,
                avg(word_cosine) AS word_cosine, avg(tweet_cosine) AS tweet_cosine, avg(word_share_of_random) AS word_share_of_random
@@ -282,7 +287,10 @@ database.execute("""CREATE OR REPLACE TABLE h5_by_kind_group AS
         SELECT model, kind_group, layer, count(*) AS slots,
                avg(word_cosine) AS word_cosine,
                stddev_samp(word_cosine) AS word_cosine_sd_over_slots,
+               quantile_cont(word_cosine, 0.25) AS word_cosine_p25,
                median(word_cosine) AS word_cosine_median,
+               quantile_cont(word_cosine, 0.75) AS word_cosine_p75,
+               avg((word_cosine < {COLLAPSED_WORD_COSINE})::INT) AS word_cosine_share_below_0_3,
                count(*) FILTER (WHERE in_word_cosine_top80) AS slots_top80,
                avg(word_cosine) FILTER (WHERE in_word_cosine_top80) AS word_cosine_top80,
                stddev_samp(word_cosine) FILTER (WHERE in_word_cosine_top80) AS word_cosine_top80_sd,
