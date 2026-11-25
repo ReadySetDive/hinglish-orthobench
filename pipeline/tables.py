@@ -16,12 +16,25 @@ edit distance: Levenshtein distance between the old and new spelling (DuckDB lev
 kind        the kind of change of a swap: natural, a rule-based function (noise_*), word removed, random letters
 A run is one model x one training treatment x one seed; the TF-IDF baselines have no seed.
 
-Reads   results/pipeline/dev/swaps.jsonl, results/pipeline/logs/*.jsonl.gz, SentiMix dev (gold labels)
-Writes  results/pipeline/pipeline.duckdb    tables swaps, gold, logged, outcomes, h1_loss_by_kind, h2_by_edit_distance, h3_by_training
-        results/pipeline/tables.md          the three tables
+H5, from the layer cosines of pipeline.layer_cosine, per model, kind group and layer:
+kind group  natural, rule-based (the ten functions together) or random letters; natural also split by how common the
+            new spelling is in its raft against the old one (the raft's counts): to a more common, an as common or a
+            rarer spelling
+share of random letters     (1 - cosine) / (1 - the cosine of random letters at the same slot, model, seed and layer);
+            a slot without random letters is left out
+Averaged in this order: over a slot's swaps of the kind group (h5_slots, per seed), then over seeds, then over slots
+(h5_by_kind_group). The lowest and highest seed are each seed's mean over slots.
+
+Reads   results/pipeline/dev/swaps.jsonl, results/pipeline/logs/*.jsonl.gz, results/pipeline/logs/layer-cosine/*.parquet,
+        SentiMix dev (gold labels), data/raw/sm80/rafts.json (the spellings' counts)
+Writes  results/pipeline/pipeline.duckdb    tables swaps, gold, logged, outcomes, h1_loss_by_kind, h2_by_edit_distance,
+                                            h3_by_training, spelling_counts, layer_cosine, h5_slots, h5_by_kind_group
+        results/pipeline/tables.md          the H1, H2 and H3 tables
 
   uv run python -m pipeline.tables
 """
+
+import json
 
 import duckdb
 
@@ -133,6 +146,54 @@ database.execute("""CREATE OR REPLACE TABLE h3_by_training AS
         FROM outcomes GROUP BY ALL)
     SELECT model, training, seeds, macro_f1, natural_ldr, rule_based_ldr
     FROM macro_f1 JOIN ldr USING (model, training) ORDER BY model, training""")
+
+database.execute("CREATE OR REPLACE TABLE spelling_counts (spelling VARCHAR, count INTEGER)")
+database.executemany("INSERT INTO spelling_counts VALUES (?, ?)",
+                     [spelling_count for raft in json.load(open("data/raw/sm80/rafts.json", encoding="utf-8"))
+                      for spelling_count in raft["spellings"].items()])
+database.execute(rf"""CREATE OR REPLACE TABLE layer_cosine AS
+    WITH logs AS (
+        SELECT regexp_extract(filename, '([^/]+)\.parquet$', 1) AS run, swap, layer, word_cosine, tweet_cosine
+        FROM read_parquet('results/pipeline/logs/layer-cosine/*.parquet', filename = true))
+    SELECT {model_name} AS model, CAST(regexp_extract(run, '__s(\d+)$', 1) AS INTEGER) AS seed,
+           s.*, layer, word_cosine, tweet_cosine
+    FROM logs JOIN swaps s USING (swap)""")
+database.execute("""CREATE OR REPLACE TABLE h5_slots AS
+    WITH grouped AS (
+        SELECT *, CASE WHEN kind LIKE 'noise_%' THEN 'rule-based' ELSE kind END AS kind_group FROM layer_cosine
+        UNION ALL
+        SELECT c.*,
+               CASE WHEN new.count > old.count THEN 'natural, to a more common spelling'
+                    WHEN new.count < old.count THEN 'natural, to a rarer spelling'
+                    ELSE 'natural, to an as common spelling' END
+        FROM layer_cosine c JOIN spelling_counts old ON old.spelling = c.before JOIN spelling_counts new ON new.spelling = c.after
+        WHERE kind = 'natural'),
+    per_slot AS (
+        SELECT model, seed, tweet_id, position, before, kind_group, layer,
+               count(*) AS swaps, avg(word_cosine) AS word_cosine, avg(tweet_cosine) AS tweet_cosine
+        FROM grouped GROUP BY ALL)
+    SELECT p.*, (1 - p.word_cosine) / (1 - r.word_cosine) AS word_share_of_random
+    FROM per_slot p LEFT JOIN (SELECT * FROM per_slot WHERE kind_group = 'random letters') r
+        USING (model, seed, tweet_id, position, layer)""")
+database.execute("""CREATE OR REPLACE TABLE h5_by_kind_group AS
+    WITH over_seeds AS (
+        SELECT model, tweet_id, position, kind_group, layer,
+               avg(word_cosine) AS word_cosine, avg(tweet_cosine) AS tweet_cosine, avg(word_share_of_random) AS word_share_of_random
+        FROM h5_slots GROUP BY ALL),
+    over_slots AS (
+        SELECT model, kind_group, layer, count(*) AS slots,
+               avg(word_cosine) AS word_cosine, avg(tweet_cosine) AS tweet_cosine, avg(word_share_of_random) AS word_share_of_random
+        FROM over_seeds GROUP BY ALL),
+    per_seed AS (
+        SELECT model, seed, kind_group, layer,
+               avg(word_cosine) AS word_cosine, avg(tweet_cosine) AS tweet_cosine, avg(word_share_of_random) AS word_share_of_random
+        FROM h5_slots GROUP BY ALL)
+    SELECT o.*,
+           min(s.word_cosine) AS word_cosine_lowest_seed, max(s.word_cosine) AS word_cosine_highest_seed,
+           min(s.tweet_cosine) AS tweet_cosine_lowest_seed, max(s.tweet_cosine) AS tweet_cosine_highest_seed,
+           min(s.word_share_of_random) AS word_share_of_random_lowest_seed,
+           max(s.word_share_of_random) AS word_share_of_random_highest_seed
+    FROM over_slots o JOIN per_seed s USING (model, kind_group, layer) GROUP BY ALL ORDER BY model, kind_group, layer""")
 
 tweets_with_a_slot = database.execute("SELECT count(DISTINCT tweet_id) FROM swaps").fetchone()[0]
 LDR_HEADER = "LDR (sum of LD / sum of wipe-out LD, over swaps and seeds)"

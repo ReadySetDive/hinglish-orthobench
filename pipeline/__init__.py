@@ -10,9 +10,9 @@ pipeline.finetune only). From the repository root, for example:
 3. uv run python -m pipeline.finetune MODEL TRAINING SEED       4 encoders x 3 training treatments x 5 seeds        GPU
 4. uv run python -m pipeline.tfidf                              the two TF-IDF baselines, fitted and scored         CPU
 5. uv run python -m pipeline.score MODEL TRAINING SEED          each fine-tuned encoder, scored                     GPU
-6. uv run python -m pipeline.tables                             the measures and the H1, H2, H3 tables              CPU
-7. uv run python -m pipeline.figures                            the H1 and H2 figures                               CPU
-8. uv run python -m pipeline.layer_cosine SWAP...               the H5 layer-by-layer charts, one per swap          GPU
+6. uv run python -m pipeline.layer_cosine                       H5's layer cosines, 3 encoders x 3 seeds            GPU
+7. uv run python -m pipeline.tables                             the measures, the H1, H2, H3 tables and H5's        CPU
+8. uv run python -m pipeline.figures                            the H1, H2 and H5 figures                           CPU
 
 uv run python -m pipeline     prints this order.
 """

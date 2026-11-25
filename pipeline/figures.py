@@ -1,13 +1,22 @@
-"""The H1 and H2 figures, from the tables of pipeline.tables, none-train runs.
+"""The H1, H2 and H5 figures, from the tables of pipeline.tables, none-train runs.
 
 H1  x: the kinds of change ordered by noise level (macro-F1 lost, mean over the models), y: macro-F1 lost to one swap
     (points, mean over seeds), one line per model
 H2  one panel per model, x: edit distance, y: LDR (pooled over swaps and seeds), natural against each rule-based
     function, at the edit distances that have rule-based swaps: H2 compares within the same edit distance, and each
     function makes one edit (distance 1, or 2 for a transposition)
+H5  x: layer (the embedding, 1 to 22, the final normalization), y: the word-state cosine between the original tweet and
+    its swap, mean over a slot's swaps of the kind group, then seeds, then slots; one line per model, the band from its
+    lowest to its highest seed. One panel per kind group:
+        h5_word_cosine_by_kind           natural, rule-based, random letters
+        h5_share_of_random_letters       natural and rule-based, as a share of random letters at the same slot
+        h5_natural_by_commonness         natural, to a more common, an as common and a rarer spelling in the raft
+        h5_tweet_cosine_by_kind          as the first, with the tweet-state cosine
+        h5_slot_TWEETID_WORD             as the first, at one slot: the running example and the four other slots with the
+                                         lowest tweet ids that have all three kind groups
 
 Reads   results/pipeline/pipeline.duckdb
-Writes  results/pipeline/figures/h1_loss_by_kind.png, h2_ldr_by_edit_distance.png
+Writes  results/pipeline/figures/h1_loss_by_kind.png, h2_ldr_by_edit_distance.png, h5_*.png
 
   uv run python -m pipeline.figures
 """
@@ -60,3 +69,51 @@ axes[0][0].set_ylabel("LDR (pooled over swaps and seeds)")
 axes[0][-1].legend(fontsize="small")
 figure.tight_layout()
 figure.savefig("results/pipeline/figures/h2_ldr_by_edit_distance.png", dpi=150)
+
+
+def draw_layers(rows, kind_groups, ylabel, file_name):
+    """One panel per kind group, one line per model. rows: (model, kind group, layer, mean, lowest seed, highest seed),
+    in layer order."""
+    figure, axes = plt.subplots(1, len(kind_groups), figsize=(5.5 * len(kind_groups), 4.5), sharey=True, squeeze=False)
+    for panel, kind_group in zip(axes[0], kind_groups):
+        for model in [model for model in MODELS if any(row[0] == model for row in rows)]:
+            layers, means, lowest, highest = zip(*[row[2:] for row in rows if row[:2] == (model, kind_group)])
+            # a model keeps its color from the H1 figure
+            color = f"C{MODELS.index(model)}"
+            panel.plot(layers, means, color=color, marker="o", markersize=3, label=model)
+            panel.fill_between(layers, lowest, highest, color=color, alpha=0.2, linewidth=0)
+        panel.set_title(kind_group)
+        panel.set_xticks(layers, ["embedding", *map(str, layers[1:-1]), "final norm"], rotation=90, fontsize=7)
+        panel.set_xlabel("layer")
+        panel.grid(alpha=0.3)
+    axes[0][0].set_ylabel(ylabel)
+    axes[0][-1].legend(fontsize="small", title="band: lowest to highest seed", title_fontsize="small")
+    figure.tight_layout()
+    figure.savefig(f"results/pipeline/figures/{file_name}.png", dpi=150)
+    plt.close(figure)
+
+
+H5_ORDER = "mean over a slot's swaps, then seeds, then slots"
+by_kind_group = """SELECT model, kind_group, layer, {0}, {0}_lowest_seed, {0}_highest_seed FROM h5_by_kind_group ORDER BY layer"""
+word_cosine = database.execute(by_kind_group.format("word_cosine")).fetchall()
+draw_layers(word_cosine, ["natural", "rule-based", "random letters"],
+            f"word-state cosine, original vs swap\n({H5_ORDER})", "h5_word_cosine_by_kind")
+draw_layers(database.execute(by_kind_group.format("word_share_of_random")).fetchall(), ["natural", "rule-based"],
+            f"(1 - word-state cosine) / (1 - that of random letters)\n({H5_ORDER})", "h5_share_of_random_letters")
+draw_layers(word_cosine,
+            ["natural, to a more common spelling", "natural, to an as common spelling", "natural, to a rarer spelling"],
+            f"word-state cosine, original vs swap\n({H5_ORDER})", "h5_natural_by_commonness")
+draw_layers(database.execute(by_kind_group.format("tweet_cosine")).fetchall(), ["natural", "rule-based", "random letters"],
+            f"tweet-state cosine, original vs swap\n({H5_ORDER})", "h5_tweet_cosine_by_kind")
+
+illustrated = database.execute("""
+    SELECT tweet_id, position, before FROM h5_slots WHERE kind_group IN ('natural', 'rule-based', 'random letters')
+    GROUP BY tweet_id, position, before HAVING count(DISTINCT kind_group) = 3
+    ORDER BY tweet_id = '35088' AND before = 'kahan' DESC, tweet_id::INTEGER, position LIMIT 5""").fetchall()
+for tweet_id, position, word in illustrated:
+    rows = database.execute("""
+        SELECT model, kind_group, layer, avg(word_cosine), min(word_cosine), max(word_cosine) FROM h5_slots
+        WHERE tweet_id = ? AND position = ? GROUP BY ALL ORDER BY layer""", [tweet_id, position]).fetchall()
+    draw_layers(rows, ["natural", "rule-based", "random letters"],
+                f'dev tweet {tweet_id}, "{word}": word-state cosine\n(mean over the slot\'s swaps, then seeds)',
+                f"h5_slot_{tweet_id}_{word}")
